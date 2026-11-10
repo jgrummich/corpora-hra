@@ -54,7 +54,7 @@ const Draw = (() => {
 
   // ---------- obrazovky monitorů ----------
   function screen(c, x, y, w, h, mode, t) {
-    const pal = { bsod: '#1f5fbf', work: '#e3ecf6', code: '#1e1f24', design: '#fdfdfd', report: '#ffffff', off: '#15171a', solitaire: '#1f7a3a', boss: '#0f3d2e' };
+    const pal = { dos: '#07120a', bsod: '#1f5fbf', work: '#e3ecf6', code: '#1e1f24', design: '#fdfdfd', report: '#ffffff', off: '#15171a', solitaire: '#1f7a3a', boss: '#0f3d2e' };
     box(c, x, y, w, h, pal[mode] || pal.work);
     c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
     if (mode === 'bsod') {
@@ -81,6 +81,10 @@ const Draw = (() => {
       c.strokeStyle = '#3ddc84'; c.lineWidth = 2; c.beginPath();
       for (let i = 0; i <= 8; i++) { const px = x + 4 + i * (w - 8) / 8, py = y + h - 6 - (i / 8) * (h - 14) + Math.sin(i * 2.1 + t) * 3; i ? c.lineTo(px, py) : c.moveTo(px, py); }
       c.stroke();
+    } else if (mode === 'dos') {
+      text(c, 'C:\\>', x + 4, y + 8, 8, '#33ff66', 'left', 700);
+      for (let i = 0; i < 3; i++) box(c, x + 4, y + 15 + i * 7, w * (0.4 + ((i * 3) % 4) * 0.12), 2.5, '#2bd457');
+      if (Math.floor(t * 2) % 2) box(c, x + 4, y + h - 8, 5, 3, '#33ff66');
     } else if (mode !== 'off') {
       box(c, x, y, w, 6, '#2b579a');
       for (let i = 0; i < 4; i++) box(c, x + 6, y + 11 + i * 6, w * (0.75 - (i % 2) * 0.25), 2.5, '#9fb1c6');
@@ -123,7 +127,14 @@ const Draw = (() => {
         box(c, L, y - fh - 4, w, 7, shade(wood, -0.18), 2);
         const sy = top + 17;
         const n = o.monitors ?? 1, mode = U.val(o.screen, g) || 'work';
-        for (let i = 0; i < n; i++) monitor(c, x + (i - (n - 1) / 2) * 76 + (o.monOffset || 0), sy, Array.isArray(mode) ? mode[i] : mode, t + i);
+        if (o.crt) {
+          // starý CRT monitor s velkou "zadnicí"
+          box(c, x - 34, sy - 8, 68, 8, '#cfc6a8', 2);
+          box(c, x - 30, sy - 58, 60, 50, '#ddd3b3', 5);
+          box(c, x - 40, sy - 66, 80, 60, '#e8dfc0', 6);
+          screen(c, x - 32, sy - 60, 64, 46, mode, t);
+          box(c, x + 26, sy - 14, 6, 4, '#3ddc84', 1);
+        } else for (let i = 0; i < n; i++) monitor(c, x + (i - (n - 1) / 2) * 76 + (o.monOffset || 0), sy, Array.isArray(mode) ? mode[i] : mode, t + i);
         if (n) box(c, x - 22 + (o.monOffset || 0), sy + 3, 44, 7, '#dcdcdc', 2);
         if (U.val(o.mug, g)) mug(c, L + w - 22, sy + 8, typeof o.mug === 'string' ? o.mug : '#f2f2f2');
         if (o.papers) { box(c, L + 12, sy - 2, 26, 9, '#fafafa', 1); box(c, L + 15, sy - 5, 26, 9, '#eeeeee', 1); }
@@ -346,7 +357,7 @@ const Draw = (() => {
         box(c, L + 20, y - 76, w - 40, 54, '#e8ebee', 4);
         // logo firmy
         circ(c, x - 50, y - 50, 14, '#e67e22'); circ(c, x - 50, y - 50, 7, '#f5f5f5');
-        text(c, 'CORPORA a.s.', x + 15, y - 50, 16, '#2c3e50', 'center', 800);
+        text(c, o.logo || 'CORPORA a.s.', x + 15, y - 50, 16, '#2c3e50', 'center', 800);
         box(c, L + 30, y - 128, 50, 24, '#25282e', 3); screen(c, L + 33, y - 125, 44, 18, 'work', t);
         ell(c, x + w / 2 - 40, y - 108, 12, 4, '#ddd'); circ(c, x + w / 2 - 40, y - 118, 8, '#f39c12'); // zvoneček
       },
@@ -490,6 +501,107 @@ const Draw = (() => {
         box(c, x - 30, y - 76, 60, 76, '#fff', 2); box(c, x - 30, y - 76, 60, 18, '#c0392b', 2);
         text(c, g.dayName.slice(0, 3).toUpperCase(), x, y - 67, 9, '#fff', 'center', 800);
         text(c, String(g.day), x, y - 34, 26, '#222', 'center', 800);
+      },
+    },
+    noticeboard: {
+      wall: true, w: 170, h: 110,
+      draw(c, o) {
+        const { x, y } = o, w = o.w, h = o.h, L = x - w / 2;
+        box(c, L - 6, y - h - 6, w + 12, h + 12, '#8b5e3c', 3);
+        box(c, L, y - h, w, h, '#c49a6c');
+        const notes = [['#fff59d', -60, -92, -0.08], ['#ffffff', -10, -96, 0.05], ['#b3e5fc', 40, -90, -0.04], ['#ffccbc', -48, -46, 0.06], ['#ffffff', 10, -50, -0.03], ['#c8e6c9', 52, -44, 0.08]];
+        notes.forEach(([col, dx, dy, rot], i) => {
+          c.save(); c.translate(x + dx, y + dy); c.rotate(rot);
+          box(c, -20, -18, 40, 36, col, 1);
+          for (let k = 0; k < 3; k++) box(c, -14, -10 + k * 8, 28 - ((i + k) % 3) * 6, 2, 'rgba(0,0,0,.35)');
+          circ(c, 0, -15, 3, ['#e74c3c', '#2980b9', '#27ae60'][i % 3]);
+          c.restore();
+        });
+      },
+    },
+    certificate: {
+      wall: true, w: 66, h: 52,
+      draw(c, o) {
+        const { x, y } = o, w = o.w, h = o.h, L = x - w / 2;
+        box(c, L - 4, y - h - 4, w + 8, h + 8, '#2b2b2b', 2);
+        box(c, L, y - h, w, h, '#fbf6e6');
+        text(c, o.label || 'CERTIFIKÁT', x, y - h + 10, 7, '#7a5b14', 'center', 800);
+        for (let i = 0; i < 3; i++) box(c, L + 10, y - h + 20 + i * 7, w - 20, 2, '#c9bfa3');
+        circ(c, x + w / 2 - 12, y - 10, 6, '#c0392b');
+      },
+    },
+    sign: {
+      wall: true, w: 170, h: 36,
+      draw(c, o) {
+        const { x, y } = o, w = o.w, h = o.h, L = x - w / 2;
+        box(c, L, y - h, w, h, o.color || '#c0392b', 4);
+        box(c, L + 3, y - h + 3, w - 6, h - 6, 'rgba(255,255,255,.12)', 3);
+        text(c, o.text || '', x, y - h / 2, 15, '#fff', 'center', 800);
+      },
+    },
+    cabinet: {
+      w: 124, h: 172, d: 32,
+      draw(c, o) {
+        const { x, y } = o, w = o.w, L = x - w / 2;
+        shadow(c, x, y, w);
+        box(c, L, y - 172, w, 172, '#b9b5a8', 3);
+        const cols = ['#1f5fbf', '#c0392b', '#2e7d32', '#6d4c41', '#f39c12', '#455a64'];
+        for (let s = 0; s < 3; s++) {
+          const sy = y - 164 + s * 54;
+          box(c, L + 6, sy, w - 12, 48, '#8f8b80');
+          for (let i = 0; i < 6; i++) {
+            const bx = L + 9 + i * 18;
+            box(c, bx, sy + 3, 16, 45, cols[(i + s * 2) % cols.length], 1);
+            box(c, bx + 3, sy + 10, 10, 14, '#f5f5f5', 1);
+            circ(c, bx + 8, sy + 36, 3, '#eee');
+          }
+        }
+      },
+    },
+    ashtray: {
+      w: 34, h: 92, d: 14,
+      draw(c, o, t) {
+        const { x, y } = o;
+        shadow(c, x, y, 34);
+        ell(c, x, y - 3, 14, 4, '#555');
+        line(c, x, y - 4, x, y - 74, '#777', 6);
+        box(c, x - 15, y - 90, 30, 18, '#9aa3ad', 4);
+        ell(c, x, y - 90, 15, 4, '#666');
+        box(c, x - 4, y - 96, 3, 7, '#f5f5f5'); box(c, x + 3, y - 95, 3, 6, '#f5f5f5');
+        // kouř
+        for (let i = 0; i < 4; i++) {
+          const k = (t * 0.35 + i / 4) % 1;
+          ell(c, x + Math.sin(k * 6 + i) * 8, y - 100 - k * 70, 4 + k * 10, 3 + k * 7, `rgba(210,210,210,${0.35 * (1 - k)})`);
+        }
+      },
+    },
+    dumpster: {
+      w: 160, h: 112, d: 58,
+      draw(c, o) {
+        const { x, y } = o, w = o.w, L = x - w / 2;
+        shadow(c, x, y, w);
+        box(c, L + 6, y - 94, w - 12, 86, o.color || '#2e7d32', 4);
+        box(c, L, y - 110, w, 18, shade(o.color || '#2e7d32', -0.25), 4);
+        for (let i = 0; i < 4; i++) box(c, L + 22 + i * 32, y - 84, 6, 66, 'rgba(0,0,0,.12)');
+        circ(c, L + 22, y - 4, 7, '#222'); circ(c, x + w / 2 - 22, y - 4, 7, '#222');
+        box(c, x - 30, y - 70, 60, 22, '#f5f5f5', 3);
+        text(c, o.label || 'PAPÍR', x, y - 59, 12, '#1f5fbf', 'center', 800);
+      },
+    },
+    vending: {
+      w: 96, h: 178, d: 40,
+      draw(c, o, t) {
+        const { x, y } = o;
+        shadow(c, x, y, 88);
+        box(c, x - 46, y - 178, 92, 178, '#b71c1c', 6);
+        box(c, x - 38, y - 166, 58, 118, '#1a1a1a', 3);
+        const snacks = ['#f1c40f', '#e67e22', '#8e44ad', '#2ecc71', '#3498db', '#e74c3c'];
+        for (let r = 0; r < 5; r++) for (let i = 0; i < 4; i++) box(c, x - 34 + i * 13, y - 160 + r * 22, 10, 14, snacks[(r * 4 + i) % snacks.length], 2);
+        box(c, x - 38, y - 166, 58, 118, 'rgba(200,230,255,.12)', 3);
+        box(c, x + 24, y - 160, 16, 40, '#333', 2);
+        for (let i = 0; i < 3; i++) box(c, x + 27, y - 156 + i * 12, 10, 8, '#999', 1);
+        box(c, x - 34, y - 38, 52, 18, '#111', 3);
+        text(c, o.label || 'SNACK', x + 32, y - 108, 8, '#fff', 'center', 800);
       },
     },
   };

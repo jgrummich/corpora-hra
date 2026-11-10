@@ -19,7 +19,9 @@ npx http-server web -p 8080
 | Chůze | klik myší na podlahu / WASD / šipky |
 | Interakce (mluvit, použít, jít) | klik na postavu, předmět nebo dveře / **E** u nejbližší věci |
 | Volba v dialogu | klik / klávesy **1–9** |
+| Přeskočit vypisování textu | mezerník / Enter / klik do textu |
 | Pauza / konec dialogu | **Esc** |
+| Vývojářská konzole | **F2** (perky, staty, flagy, teleport, posun času) |
 
 ## Struktura
 
@@ -36,7 +38,7 @@ web/
 
 ## Jak přidávat obsah (`js/data.js`)
 
-**Nová místnost**: přidej klíč do `rooms` s `name`, `width`, barvami `wall` / `floor` a polem `objects`. Dveře jsou objekt typu `door` s `to: 'idMistnosti'`. Hráč se v cílové místnosti objeví u dveří, které vedou zpět.
+**Nová místnost**: přidej klíč do `rooms` s `name`, `width`, barvami `wall` / `floor` a polem `objects`. Dveře jsou objekt typu `door` s `to: 'idMistnosti'`. Hráč se v cílové místnosti objeví u dveří, které vedou zpět. Výtah je objekt s `links: ['patro1', 'patro2']` a dialogem, kde volba volá `g.goto('idMistnosti')`. Volitelně můžeš nastavit `outdoor: true` (venkovní lokace s oblohou, cihlová zeď přes `wall.bricks`) nebo `flicker: true` (blikající zářivky).
 
 **Předmět**: `{ type: 'plant', x, y, name: 'Kytka', look: 'Text' }`
 - `x, y` = střed spodní hrany, tedy místo, kde objekt stojí na podlaze
@@ -45,13 +47,19 @@ web/
 - `dialog: 'id'` = otevře dialog
 - typy najdeš v `Draw.PROPS` v `draw.js` (desk, chair, plant, printer, coffee, fridge, door, window, poster, …)
 
-**Postava**: přidej ji do `npcs` s `look` (barvy a styl: vlasy, brýle, kravata, sluchátka, čepice…), `dialog` a buď s pevnou pozicí `room/x/y`, nebo s rozvrhem `schedule: [{ at: 12, room: 'kitchen', x, y }]`. Podle rozvrhu NPC samo chodí, i mezi místnostmi.
+**Postava**: přidej ji do `npcs` s `look` (barvy a styl: vlasy, brýle, kravata, sluchátka, čepice…), `role` (pozice ve firmě, zobrazuje se v dialogu), `dialog` a buď s pevnou pozicí `room/x/y`, nebo s rozvrhem `schedule: [{ at: 12, room: 'kitchen', x, y }]`. Podle rozvrhu NPC samo chodí, i mezi patry výtahem.
 
-**Dialog**: uzly s `text`, `choices` a `do`. Volba může mít `if` (podmínka), `once`, `reply` (odpověď a návrat k volbám) nebo `next` (přechod na jiný uzel). Volba „Ukončit rozhovor“ se přidává automaticky.
+**Perk**: přidej ho do `perks` (`name`, `icon`, `desc`, volitelně `group`, protože perky se stejnou skupinou se vylučují). Hráč ho získá přes `g.addPerk('id')`, podmínky v dialozích píšeš jako `if: (g) => g.perk('id')`.
 
-Ve všech funkcích máš k dispozici API `g`: flagy (`g.f`, `g.set`, `g.add`), inventář (`g.has`, `g.give`, `g.take`), čas (`g.hour`, `g.advance`), `g.say`, `g.toast` a `g.endDay`.
+**Staty** (energie, stres): definice jsou v `stats`, pravidla plynutí času v `onTick(g, minuty)` a vliv na rychlost chůze v `playerSpeed(g)`.
 
-## Herní systémy (převzato z Godot verze a rozšířeno)
+**Dialog**: uzly s `text` (řetězec, funkce nebo pole řádků, které se vypíšou postupně), `choices` a `do`. Volba může mít `if` (podmínka), `once`, `reply` (odpověď a návrat k volbám) nebo `next` (přechod na jiný uzel). Volba „Ukončit rozhovor“ se přidává automaticky.
+
+Ve všech funkcích máš k dispozici API `g`: flagy (`g.f`, `g.set`, `g.add`), inventář (`g.has`, `g.give`, `g.take`), perky (`g.perk`, `g.addPerk`), staty (`g.stat`, `g.mod`, `g.setStat`), čas (`g.hour`, `g.advance`), `g.goto`, `g.name` (jméno hráče), `g.company`, `g.say`, `g.toast` a `g.endDay`.
+
+## Herní systémy
+
+Převzato z Godot verze (`Corpora`) a z prototypu `Corpora_poc`, pak rozšířeno.
 
 - herní čas 8:00–17:00 (délka dne v nastavení) a konec dne se shrnutím
 - kamera sleduje hráče v širokých místnostech (open space má 2560 px)
@@ -60,3 +68,7 @@ Ve všech funkcích máš k dispozici API `g`: flagy (`g.f`, `g.set`, `g.add`), 
 - NPC s denním rozvrhem (Kreativka se přesouvá každou hodinu jako v původní verzi)
 - dialogové okno: konverzace vlevo, volby vpravo, portrét mluvčího
 - inventář, úkoly, karma, ukládání do `localStorage` (automaticky i ručně)
+- *z Corpora_poc:* zadání jména hráče, firma Fokin a.s., HR Ludmila Zahořklá se vstupním dotazníkem, perky Ranní ptáče / Sova a Kuřák / Nekuřák, postupné vypisování textu, vývojářská konzole a lokace podle dokumentace (personální oddělení s blikajícími zářivkami, kávovarem „jen pro HR“, nástěnkou, šuplíkem s čokoládou a starým počítačem s archivem; kuřárna za budovou)
+- tři patra propojená výtahem: přízemí (recepce, kuřárna), 1. patro (personální), 2. patro (marketing, kuchyňka, ředitel)
+- energie a stres: káva, tyčinky z automatu a pauzy pomáhají, únava zpomaluje chůzi, perky mění tempo dne
+- perky odemykají alternativní cesty, např. Sova přesvědčí Ajťáka bez kafe a Kuřák se za budovou dozví, co ředitel na reportech chce vidět

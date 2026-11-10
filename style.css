@@ -66,3 +66,37 @@ select { font-size: 15px; padding: 6px 8px; border-radius: 8px; background: #222
 input[type=checkbox] { width: 20px; height: 20px; accent-color: #f2c14e; }
 .help { margin: 0 0 8px; padding-left: 20px; line-height: 1.8; font-size: 16px; }
 #dayend-text { font-size: 18px; line-height: 1.5; margin: 0; }
+
+/* ---------- staty a perky v HUD ---------- */
+#clock-stats { display: flex; flex-direction: column; gap: 3px; }
+.stat { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+.stat .bar { width: 64px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
+.stat .bar i { display: block; height: 100%; width: 0; border-radius: 3px; transition: width .4s; }
+#clock-perks { display: flex; gap: 2px; font-size: 18px; }
+#clock-perks:empty { display: none; }
+#clock-perks .perk { cursor: help; }
+
+/* ---------- jméno + pozice v dialogu ---------- */
+#dlg-name small { display: block; font-weight: 500; opacity: .7; font-size: 11px; margin-top: 1px; }
+#dlg-log { cursor: pointer; }
+#dlg-choices .wait { text-align: center; opacity: .5; font-size: 22px; letter-spacing: .2em; }
+
+/* ---------- zadání jména ---------- */
+#name-input { font-size: 22px; padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: #11151c; color: #fff; text-align: center; font-family: inherit; outline: none; }
+#name-input:focus { border-color: #f2c14e; }
+
+/* ---------- vývojářská konzole ---------- */
+#devconsole { position: absolute; right: 16px; top: 72px; bottom: 90px; width: 290px; background: rgba(8, 12, 18, .93); border: 1px solid rgba(120, 200, 255, .35); border-radius: 12px; font-family: Consolas, "Courier New", monospace; font-size: 12px; display: flex; flex-direction: column; z-index: 5; }
+.dev-title { padding: 8px 12px; border-bottom: 1px solid rgba(120,200,255,.25); color: #7fd3ff; font-weight: 700; display: flex; justify-content: space-between; }
+.dev-title span { opacity: .6; }
+#devconsole-body { padding: 6px 12px 12px; overflow-y: auto; }
+#devconsole h4 { margin: 10px 0 3px; color: #f2c14e; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+#devconsole ul { margin: 0; padding-left: 14px; line-height: 1.5; }
+#devconsole .muted { opacity: .5; list-style: none; margin-left: -14px; }
+#devconsole .flags { max-height: 140px; overflow-y: auto; }
+.dev-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 4px; }
+.dev-row { display: flex; gap: 5px; margin-top: 5px; }
+.dev-row select { flex: 1; font-size: 12px; padding: 4px; min-width: 0; }
+#devconsole button { font-family: inherit; font-size: 12px; padding: 5px 6px; border-radius: 6px; border: 1px solid rgba(120,200,255,.35); background: rgba(120,200,255,.1); color: #dff3ff; cursor: pointer; }
+#devconsole button:hover { background: rgba(120,200,255,.25); }
+#stage.in-dialog #devconsole { bottom: 262px; }
