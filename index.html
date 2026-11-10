@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Corpora – kancelářská adventura</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div id="clock">
+        <div id="clock-day"></div>
+        <div id="clock-time"></div>
+        <div id="clock-karma"></div>
+      </div>
+      <div id="objectives"></div>
+      <div id="room-name"></div>
+      <button id="btn-menu" class="icon-btn" title="Menu (Esc)">☰</button>
+      <div id="inventory"></div>
+      <div id="hint"></div>
+    </div>
+
+    <div id="toasts"></div>
+
+    <!-- DIALOG -->
+    <div id="dialog" class="hidden">
+      <div id="dlg-portrait"><canvas id="portrait" width="300" height="350"></canvas><div id="dlg-name"></div></div>
+      <div id="dlg-log"></div>
+      <div id="dlg-choices"></div>
+    </div>
+
+    <!-- HLAVNÍ MENU -->
+    <div id="scr-menu" class="overlay">
+      <div class="panel menu-panel">
+        <h1 id="game-title">CORPORA</h1>
+        <p id="game-subtitle" class="sub"></p>
+        <button data-act="new" class="btn primary">Nová hra</button>
+        <button data-act="continue" id="btn-continue" class="btn">Pokračovat</button>
+        <button data-act="settings" class="btn">Nastavení</button>
+        <button data-act="help" class="btn">Ovládání</button>
+      </div>
+    </div>
+
+    <!-- PAUZA -->
+    <div id="scr-pause" class="overlay hidden">
+      <div class="panel menu-panel">
+        <h2>Pauza</h2>
+        <button data-act="resume" class="btn primary">Pokračovat</button>
+        <button data-act="save" class="btn">Uložit hru</button>
+        <button data-act="settings" class="btn">Nastavení</button>
+        <button data-act="help" class="btn">Ovládání</button>
+        <button data-act="mainmenu" class="btn">Hlavní menu</button>
+      </div>
+    </div>
+
+    <!-- NASTAVENÍ -->
+    <div id="scr-settings" class="overlay hidden">
+      <div class="panel">
+        <h2>Nastavení</h2>
+        <label class="row">Délka pracovního dne (8–17 h)
+          <select id="set-day">
+            <option value="3">3 minuty</option>
+            <option value="9">9 minut</option>
+            <option value="18">18 minut</option>
+            <option value="30">30 minut</option>
+          </select>
+        </label>
+        <label class="row">Rychlost chůze
+          <select id="set-speed">
+            <option value="0.75">Pomalá</option>
+            <option value="1">Normální</option>
+            <option value="1.4">Rychlá</option>
+          </select>
+        </label>
+        <label class="row">Zobrazovat jména postav <input type="checkbox" id="set-names"></label>
+        <label class="row">Ladění (průchozí mřížka) <input type="checkbox" id="set-debug"></label>
+        <button data-act="back" class="btn primary">Zpět</button>
+      </div>
+    </div>
+
+    <!-- OVLÁDÁNÍ -->
+    <div id="scr-help" class="overlay hidden">
+      <div class="panel">
+        <h2>Ovládání</h2>
+        <ul class="help">
+          <li><b>Klik myší</b> – chůze / interakce s postavou, předmětem nebo dveřmi</li>
+          <li><b>WASD / šipky</b> – chůze klávesnicí</li>
+          <li><b>E / mezerník</b> – interakce s nejbližší věcí</li>
+          <li><b>1–9</b> – volba v dialogu</li>
+          <li><b>Esc</b> – ukončit dialog / pauza</li>
+        </ul>
+        <button data-act="back" class="btn primary">Zpět</button>
+      </div>
+    </div>
+
+    <!-- KONEC DNE -->
+    <div id="scr-dayend" class="overlay hidden">
+      <div class="panel">
+        <h2 id="dayend-title"></h2>
+        <p id="dayend-text"></p>
+        <ul id="dayend-stats" class="help"></ul>
+        <button data-act="nextday" class="btn primary">Další den</button>
+        <button data-act="mainmenu" class="btn">Hlavní menu</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/draw.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
