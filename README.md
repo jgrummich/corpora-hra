@@ -32,13 +32,14 @@ web/
 └── js/
     ├── engine.js   # matematika, A* pathfinding na mřížce
     ├── draw.js     # procedurální grafika: katalog nábytku (PROPS) + kreslení postav
+    ├── audio.js    # procedurální zvuk (Web Audio): ambience místností, lobby hudba, efekty
     ├── data.js     # OBSAH HRY: místnosti, předměty, NPC, dialogy, úkoly
     └── game.js     # herní smyčka, postavy, přechody, dialogový systém, ukládání
 ```
 
 ## Jak přidávat obsah (`js/data.js`)
 
-**Nová místnost**: přidej klíč do `rooms` s `name`, `width`, barvami `wall` / `floor` a polem `objects`. Dveře jsou objekt typu `door` s `to: 'idMistnosti'`. Hráč se v cílové místnosti objeví u dveří, které vedou zpět. Výtah je objekt s `links: ['patro1', 'patro2']` a dialogem, kde volba volá `g.goto('idMistnosti')`. Volitelně můžeš nastavit `outdoor: true` (venkovní lokace s oblohou, cihlová zeď přes `wall.bricks`) nebo `flicker: true` (blikající zářivky).
+**Nová místnost**: přidej klíč do `rooms` s `name`, `width`, barvami `wall` / `floor` a polem `objects`. Dveře jsou objekt typu `door` s `to: 'idMistnosti'`. Hráč se v cílové místnosti objeví u dveří, které vedou zpět. Výtah přidáš helperem `lift('idMistnosti', x)`. Patra a jejich popisy na ovládacím panelu výtahu jsou v konstantě `FLOORS` na začátku `data.js` (nové patro = nový řádek v `FLOORS` a `lift(...)` v jeho místnosti). Volitelně můžeš nastavit `outdoor: true` (venkovní lokace s oblohou, cihlová zeď přes `wall.bricks`) nebo `flicker: true` (blikající zářivky) a `dim: 0.2` (šero, např. sklep). Dveře mohou mít `locked: (g) => 'důvod'`: dokud funkce vrací text, hráč ho řekne místo průchodu.
 
 **Předmět**: `{ type: 'plant', x, y, name: 'Kytka', look: 'Text' }`
 - `x, y` = střed spodní hrany, tedy místo, kde objekt stojí na podlaze
@@ -47,7 +48,7 @@ web/
 - `dialog: 'id'` = otevře dialog
 - typy najdeš v `Draw.PROPS` v `draw.js` (desk, chair, plant, printer, coffee, fridge, door, window, poster, …)
 
-**Postava**: přidej ji do `npcs` s `look` (barvy a styl: vlasy, brýle, kravata, sluchátka, čepice…), `role` (pozice ve firmě, zobrazuje se v dialogu), `dialog` a buď s pevnou pozicí `room/x/y`, nebo s rozvrhem `schedule: [{ at: 12, room: 'kitchen', x, y }]`. Podle rozvrhu NPC samo chodí, i mezi patry výtahem.
+**Postava**: přidej ji do `npcs` s `look` (barvy a styl: vlasy, brýle, kravata, sluchátka, čepice…), `role` (pozice ve firmě, zobrazuje se v dialogu), `dialog` a buď s pevnou pozicí `room/x/y`, nebo s rozvrhem `schedule: [{ at: 12, room: 'kitchen', x, y }]`. Rozvrh může být i funkce `(g) => [...]`, která se mění podle flagů (např. asistentka si jde pro objednané květiny). Podle rozvrhu NPC samo chodí, i mezi patry výtahem.
 
 **Perk**: přidej ho do `perks` (`name`, `icon`, `desc`, volitelně `group`, protože perky se stejnou skupinou se vylučují). Hráč ho získá přes `g.addPerk('id')`, podmínky v dialozích píšeš jako `if: (g) => g.perk('id')`.
 
@@ -56,6 +57,8 @@ web/
 **Dialog**: uzly s `text` (řetězec, funkce nebo pole řádků, které se vypíšou postupně), `choices` a `do`. Volba může mít `if` (podmínka), `once`, `reply` (odpověď a návrat k volbám) nebo `next` (přechod na jiný uzel). Volba „Ukončit rozhovor“ se přidává automaticky.
 
 Ve všech funkcích máš k dispozici API `g`: flagy (`g.f`, `g.set`, `g.add`), inventář (`g.has`, `g.give`, `g.take`), perky (`g.perk`, `g.addPerk`), staty (`g.stat`, `g.mod`, `g.setStat`), čas (`g.hour`, `g.advance`), `g.goto`, `g.name` (jméno hráče), `g.company`, `g.say`, `g.toast` a `g.endDay`.
+
+**Zvuk**: místnost si řekne o zvukové vrstvy přes `ambience: ['vent', 'robovac']`. Vrstvy jsou definované v `LAYERS` v `audio.js` (hvac, fluoro, vent, robovac, servers, keyboards, vending, fridge, outdoor, ventout, drip, putt, lobby). Efekt spustíš z obsahu přes `g.sfx('alarm')`, u volby dialogu přes `sfx: 'scanOk'` a u uzlu taky přes `sfx`. Dialog může mít `sound: { open, close, keys }` (telefon: zvednutí, zavěšení, tóny kláves).
 
 ## Herní systémy
 
@@ -68,7 +71,10 @@ Převzato z Godot verze (`Corpora`) a z prototypu `Corpora_poc`, pak rozšířen
 - NPC s denním rozvrhem (Kreativka se přesouvá každou hodinu jako v původní verzi)
 - dialogové okno: konverzace vlevo, volby vpravo, portrét mluvčího
 - inventář, úkoly, karma, ukládání do `localStorage` (automaticky i ručně)
-- *z Corpora_poc:* zadání jména hráče, firma Fokin a.s., HR Ludmila Zahořklá se vstupním dotazníkem, perky Ranní ptáče / Sova a Kuřák / Nekuřák, postupné vypisování textu, vývojářská konzole a lokace podle dokumentace (personální oddělení s blikajícími zářivkami, kávovarem „jen pro HR“, nástěnkou, šuplíkem s čokoládou a starým počítačem s archivem; kuřárna za budovou)
-- tři patra propojená výtahem: přízemí (recepce, kuřárna), 1. patro (personální), 2. patro (marketing, kuchyňka, ředitel)
+- *z Corpora_poc:* zadání jména hráče, firma Corpora a.s., HR Ludmila Zahořklá se vstupním dotazníkem, perky Ranní ptáče / Sova a Kuřák / Nekuřák, postupné vypisování textu, vývojářská konzole a lokace podle dokumentace (personální oddělení s blikajícími zářivkami, kávovarem „jen pro HR“, nástěnkou, šuplíkem s čokoládou a starým počítačem s archivem; kuřárna za budovou)
+- pět podlaží propojených výtahem s ovládacím panelem: −1 suterén (chodba před IT, IT oddělení, úklidová komora), P přízemí (recepce se zdí zaměstnanců měsíce, kuřárna, servisní ulička), 1 personální, 2 marketing (chodba, open space, kuchyňka), 3 vedení (předsíň s asistentkou, kancelář ředitele)
+- IT quest podle původního nápadu: helpdesk s hlasovým automatem, IT ve sklepě se skenerem obličeje, dvě cesty dovnitř (fotka šéfa IT, nebo kouř z kartonu ve vyústění ventilační šachty) a několik způsobů opravy (ticket + kafe, Kájova „protislužba“, nahlášení na HR, nebo vyhazov)
+- konec hry: `onDayEnd` může vrátit `final: true` (např. vyhazov), pak se nenabízí další den a uložená hra se smaže
+- zvuk bez jediného souboru: všechno se syntetizuje přes Web Audio API (šum, oscilátory, filtry). Hlasitost a vypnutí zvuku jsou v nastavení. Zvuk se spustí po prvním kliknutí, dřív ho prohlížeč nepovolí.
 - energie a stres: káva, tyčinky z automatu a pauzy pomáhají, únava zpomaluje chůzi, perky mění tempo dne
 - perky odemykají alternativní cesty, např. Sova přesvědčí Ajťáka bez kafe a Kuřák se za budovou dozví, co ředitel na reportech chce vidět

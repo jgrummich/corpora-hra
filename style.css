@@ -100,3 +100,23 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: #f2c14e; }
 #devconsole button { font-family: inherit; font-size: 12px; padding: 5px 6px; border-radius: 6px; border: 1px solid rgba(120,200,255,.35); background: rgba(120,200,255,.1); color: #dff3ff; cursor: pointer; }
 #devconsole button:hover { background: rgba(120,200,255,.25); }
 #stage.in-dialog #devconsole { bottom: 262px; }
+
+/* ---------- ovládací panel výtahu ---------- */
+.lift-panel { width: 440px; padding: 22px 24px 18px; border-radius: 18px; background: linear-gradient(160deg, #c9ced4, #8f969e 55%, #b7bdc4); border: 3px solid #5f666e; box-shadow: 0 24px 60px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,255,255,.6); color: #1d2126; display: flex; flex-direction: column; gap: 10px; }
+.lift-head { display: flex; justify-content: space-between; align-items: baseline; background: #111; color: #ff6b4a; border-radius: 8px; padding: 8px 12px; font-family: Consolas, "Courier New", monospace; }
+.lift-brand { font-weight: 700; letter-spacing: .15em; }
+.lift-cap { font-size: 11px; opacity: .8; color: #f2c14e; }
+#lift-floors { display: flex; flex-direction: column; gap: 8px; }
+.lift-floor { display: flex; align-items: center; gap: 14px; padding: 6px 10px; border: 0; border-radius: 12px; background: rgba(255,255,255,.25); cursor: pointer; text-align: left; font-family: inherit; color: inherit; }
+.lift-floor:hover { background: rgba(255,255,255,.45); }
+.lift-floor:hover .lift-btn { box-shadow: 0 0 12px #f2c14e, inset 0 -3px 0 rgba(0,0,0,.25); }
+.lift-btn { flex: 0 0 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; background: radial-gradient(circle at 35% 30%, #fdfdfd, #b9c0c7 70%); border: 3px solid #5f666e; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+.lift-floor.here .lift-btn { background: radial-gradient(circle at 35% 30%, #ffe9a8, #f2c14e 70%); color: #6a4a00; }
+.lift-txt b { display: block; font-size: 16px; }
+.lift-txt small { display: block; font-size: 13px; opacity: .75; }
+#lift-note { min-height: 20px; font-size: 13px; font-style: italic; text-align: center; color: #2b2f36; }
+.lift-foot { display: flex; justify-content: space-between; gap: 8px; }
+.lift-small { padding: 7px 12px; border-radius: 8px; border: 1px solid #5f666e; background: rgba(0,0,0,.12); cursor: pointer; font-family: inherit; color: #1d2126; }
+.lift-small:hover { background: rgba(0,0,0,.22); }
+
+input[type=range] { width: 170px; accent-color: #f2c14e; }

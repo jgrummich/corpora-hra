@@ -41,6 +41,19 @@
       <div id="dlg-choices"></div>
     </div>
 
+    <!-- OVLÁDACÍ PANEL VÝTAHU -->
+    <div id="lift" class="overlay hidden" onclick="if (event.target === this) Lift.close()">
+      <div class="lift-panel">
+        <div class="lift-head"><span class="lift-brand">CORPORA LIFT</span><span class="lift-cap">max. 8 osob · 1 ředitel</span></div>
+        <div id="lift-floors"></div>
+        <div id="lift-note"></div>
+        <div class="lift-foot">
+          <button class="lift-small" onclick="Lift.allButtons()">Zmáčknout všechno</button>
+          <button class="lift-small" onclick="Lift.close()">Zavřít (Esc)</button>
+        </div>
+      </div>
+    </div>
+
     <!-- HLAVNÍ MENU -->
     <div id="scr-menu" class="overlay">
       <div class="panel menu-panel">
@@ -97,6 +110,8 @@
         </label>
         <label class="row">Zobrazovat jména postav <input type="checkbox" id="set-names"></label>
         <label class="row">Postupné vypisování textu v dialozích <input type="checkbox" id="set-typing"></label>
+        <label class="row">Zvuky a hudba <input type="checkbox" id="set-sound"></label>
+        <label class="row">Hlasitost <input type="range" id="set-volume" min="0" max="100" step="5"></label>
         <label class="row">Ladění (průchozí mřížka) <input type="checkbox" id="set-debug"></label>
         <button data-act="back" class="btn primary">Zpět</button>
       </div>
@@ -133,6 +148,7 @@
 
   <script src="js/engine.js"></script>
   <script src="js/draw.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/data.js"></script>
   <script src="js/game.js"></script>
 </body>

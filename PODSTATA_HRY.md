@@ -1,0 +1,304 @@
+# CORPORA – podstata hry
+
+> Kancelářská point & click adventura o přežití prvního pracovního dne ve firmě **Corpora a.s.**
+
+## O co jde
+
+Hráč je **nový junior marketér** a právě nastupuje do korporátu Corpora a.s. Možná o týden dřív, než měl. Hra trvá jeden pracovní den **od 8:00 do 17:00** a čas běží pořád dál. Hráč chodí po budově, mluví s kolegy, používá předměty a snaží se dotáhnout jediný úkol: **odevzdat řediteli čtvrtletní report**.
+
+Hlavní úkol je jednoduchý, ale korporátní realita mu staví do cesty jednu absurdní překážku za druhou. Počítač ukáže modrou smrt, helpdesk je hlasový automat z pekla a IT sedí ve sklepě za dveřmi s obličejovým skenerem a vysavačem s „minou“. Ajťáci se hráči vysmějí, nahoru nejdou a jeden z nich chce za opravu podprsenku asistentky ředitele. Pak se ještě zasekne tiskárna v zásobníku, který neexistuje. Každou překážku řeší kolega, který má zase svou vlastní podmínku. Většina překážek má víc řešení: poctivé, vychytralé, nebo nemorální. A jedno řešení vede rovnou k vyhazovu.
+
+Na začátku si hráč zadá jméno a ve vstupním dotazníku si zvolí **perky**. Ty mění tempo dne i dostupné rozhovory a otevírají alternativní cesty k cíli.
+
+### Herní principy
+
+| Systém | Popis |
+|---|---|
+| **Čas** | Den běží 8:00–17:00. Akce stojí minuty (restart PC 10 min, solitaire 30 min, report 1 h). V 17:00 den skončí bez ohledu na to, jestli máš hotovo. |
+| **Energie ⚡** | Během dne ubývá. Doplní ji káva, tyčinka z automatu nebo cigareta. Pod 15 % hráč chodí pomaleji, na nule usne („mikrospánek“, −20 minut). |
+| **Stres 😬** | Roste s deadlinem, šéfem a zaseknutou tiskárnou. Snižuje ho gauč, solitaire, zalitý fíkus nebo kuřácká pauza. Na 100 % hráč 20 minut zírá do zdi. |
+| **Karma** | Odměna za slušnost a vtipné vedlejší akce: zalít fíkus, vrátit ukradenou čokoládu, zaujmout šéfa. Ubírají ji špinavé triky (zapálený karton ve ventilaci, krádež ze skříňky, obchod s Kájou). |
+| **Vztahy** | Rozhodnutí mají následky: kdo nahlásí ajťáky na HR, toho IT začne nenávidět (a „náhodou“ mu pustí povinné aktualizace). Kdo urazí asistentku ředitele, letí. |
+| **Perky** | Získávají se ve vstupním dotazníku. Ovlivňují staty, odemykají dialogy a nabízejí zkratky v úkolech. |
+| **Inventář** | Malé množství předmětů, které se předávají mezi postavami (hrnek → kafe → ajťák). |
+| **NPC s rozvrhem** | Kolegové mají denní rutinu. Chodí na oběd, na cigaretu i mezi patry, takže je nenajdeš pořád na stejném místě. |
+
+### Zvuk
+Hra nemá žádné zvukové soubory, všechno se generuje v prohlížeči. Každá místnost má vlastní kulisu:
+- **recepce a předsíň ředitele:** lobby hudba (líná bossa nova z „podhledových reproduktorů“, elektrické piano, basa, metličky, vibrafon). Hraje i ve výtahu, když je otevřený ovládací panel.
+- **chodba před IT:** hučící ventilace s rachotícím plechem a **robotický vysavač**, jehož motor se ozývá vlevo nebo vpravo podle toho, kde zrovna jede, a bouchne, když se otočí. K tomu brum zářivek.
+- **IT oddělení:** ventilátory serverů, pískání a cvakání disků.
+- **kancelář ředitele:** ťuknutí holí, kutálení míčku po umělé trávě a občas cinknutí v jamce, přesně podle toho, co se děje na obrazovce.
+- **další místnosti:** venku vítr, provoz a ptáci; v uličce fukar z šachty; v úklidové komoře kapající trubky s ozvěnou; v open spacu kolegové ťukající do klávesnic; na HR praskající zářivky; v kuchyňce lednice; na chodbě automat.
+- **efekty:** dveře, gong výtahu, telefon (oznamovací tón, vytáčení, tóny kláves při každé volbě v automatu, čekací znělka, zavěšení a obsazovací tón), skener (pípnutí ano/ne), požární poplach po zapálení kartonu a zvuk při získání předmětu.
+
+---
+
+## Humor
+
+Humor stojí na **satiře korporátního života**. Všechno je přehnané jen o kousek, takže je to pořád uvěřitelné.
+
+- **Korporátní newspeak:** synergie, engagement, „rychlý sync-up“ (trval 2 hodiny), „strategický meeting“ (minigolf na koberci), „VIZE 2030: Být lídrem v něčem“.
+- **Absurdní byrokracie:** formulář B-12 čeká na schválení formuláře B-11. Směrnice 87 ruší směrnici 86 a směrnici 87 ruší směrnice 88. Pracovní inzerát hledá „senior junior specialistu s 10 lety praxe do 25 let“.
+- **Ironie a sarkasmus:** hrnek s nápisem „Nejlepší zaměstnanec“, ředitel je zaměstnancem měsíce už 37 měsíců po sobě a report přepošle centrále pod svým jménem („Týmová práce“).
+- **Věci, které nefungují:** tiskárna hlásí zaseknutý papír v zásobníku C, i když má jen A a B. Na modré obrazovce stojí „Kontaktujte IT. IT nekontaktujte.“ Výtah občas zastaví mezi patry, „aby sis promyslel svá životní rozhodnutí“, a výtah nabízí tlačítko „Zmáčknout všechno“, kterým se dá urazit.
+- **IT jako uzavřená sekta:** helpdesk s nekonečným, zdvořile bezcitným stromem voleb („Zařízení je přítomno, zapnuto, a přesto voláte. To je statisticky neobvyklá kombinace.“), ticket, který „nic nevyřeší, ale bez něj se nic nevyřeší“, ajťáci, kteří nechodí nahoru, protože „tam je denní světlo a ředitel“, a Mirek, který za všechno nechá odpovídat AI („AI říká, ať se zeptáš AI.“).
+- **Absurdní zabezpečení:** obličejový skener, který pustí fotku šéfa IT, ale ne ředitele („Ředitel do sklepa nesmí, směrnice 112“), kamera schovaná v uvadlé kytce a robotický vysavač s „minou“ z kartonu a izolepy.
+- **Suché pointy a callbacky:** opakované „Nečum.“ / „Nečumim, kámo.“ a „Ten šéf se úplně zbláznil…“ / „Je to magor.“ (z původní Godot verze). Ludmilino „*vzdychne si*“ a „Typické.“
+- **Drobné detaily v prostředí:** lísteček „KDO MI SNĚDL JOGURT?!“, kytka, kterou „zalévá jen Dana“, server „PROD-01“ přilepený izolepou, kolega na home office „od roku 2020“, firemní banány, které zmizí v 8:05.
+- **Hráč jako cynický pozorovatel:** jeho bubliny glosují svět („Vyhrál jsi. Nikdo to neviděl. Jako všechny tvé úspěchy.“).
+
+Tón je **laskavě jízlivý**: nikdo není zlý, všichni jsou jen semletí systémem. I nejzahořklejší postava (Ludmila) má chvíli, kdy roztaje.
+
+---
+
+## Scény (lokace)
+
+Budova má pět podlaží propojených **výtahem**. Po kliknutí na výtah se objeví jeho **ovládací panel**: tlačítka pater (3, 2, 1, P, −1) a u každého popis, co na patře je. Z reproduktoru hraje panflétna verze „Eye of the Tiger“. Tlačítko „Zmáčknout všechno“ výtah urazí.
+
+**Mapa přechodů**
+
+```
+3. PATRO   Předsíň ředitele (výtah) ── Kancelář ředitele                      VEDENÍ
+2. PATRO   Open space ── Chodba (výtah) ── Kuchyňka                           MARKETING
+1. PATRO   Personální oddělení (výtah)                                        HR
+PŘÍZEMÍ    Recepce (výtah) ── zadní dveře ── Kuřárna ── branka „za budovu“ ── Servisní ulička
+−1 SUTERÉN Chodba před IT (výtah) ── IT oddělení
+                └── Úklidová komora
+```
+
+Ventilační šachta vede z IT oddělení v suterénu ven do servisní uličky za budovou.
+
+### Přízemí
+
+**Recepce**
+Vstupní hala s recepčním pultem a logem Corpora a.s. Tady hra začíná.
+- *Hlavní vchod:* odchod domů, kterým končí den. Před 16:00 a bez hotového reportu nejde: „Šéf má kameru i ve vchodu.“
+- *Zeď slávy „ZAMĚSTNANEC MĚSÍCE“:* šest portrétů:
+  - **Ing. Vrána** – posledních 37 měsíců v řadě, nominoval se sám;
+  - **Radek Šváb (IT)** – březen 2019, neusmívá se, „asi to má v popisu práce“;
+  - **Ludmila Zahořklá** – březen 1998, „jediný měsíc, kdy byl ředitel na dovolené“;
+  - **Kávovar** – červenec 2022, nejvíc odpracovaných hodin, pak se porouchal a dostal výtku;
+  - **Fíkus Bohouš** – srpen 2021, schváleno jednomyslně (jedním hlasem);
+  - **Stážista č. 7** – září 2019, v říjnu sešel do sklepa pro toner a od té doby ho nikdo neviděl.
+- Fotku Radka si hráč vezme, jakmile u IT klikne na skener obličeje. Do té doby portrét jen popíše. Dana u toho „nic neviděla, monitoruje vstupní prostory, ne zdi“.
+- Plakát „VIZE 2030“, lavička pro návštěvy (naposledy se na ní sedělo v roce 2019) a *zadní dveře* za budovu.
+
+**Za budovou (kuřárna)**
+Venkovní plocha s cihlovou zdí, oblohou a cedulí „KUŘÁCKÁ ZÓNA“ („Dva metry čtvereční svobody“).
+- *Popelník:* kuřák si tu dá pauzu, která sníží stres. Bez zapalovače ale jen vzdychne: „Sakra, zapomněl jsem doma zapalovač.“ Nekuřák poznamená, že „to tu voní jako hospoda v roce 1999“.
+- *Údržbář Novák* sem chodí kouřit **každou celou hodinu na čtvrt hodiny** (9:00–16:15). Kdo s ním tady promluví, dostane od něj zapalovač („Nech si ho. Mám jich dvacet.“).
+- *Lavička* (meditace s výhledem na kontejner) a *plevel*, který „roste z popela“.
+- *Kontejner na papír* „plný loňských strategií“. Karton od tiskárny, která se nikdy nevybalila, v něm hráč najde, až když prozkoumá vyústění ventilační šachty v uličce.
+- *Branka v drátěném plotu* s kartonovou cedulkou „ZA BUDOVU“ vede do servisní uličky. Při průchodu zarachotí pletivo.
+
+**Servisní ulička za budovou**
+Úzký prostor mezi zdí a technikou. Vlhko, kondenzát a trubky, které vedou „ze země do zdi a zase do země“.
+- *Vyústění ventilační šachty:* kovový rám přelepený páskou, kudy ven vychází vzduch z IT. Je odtud slyšet smích ajťáků a cítit pizza. Není to kanál, ale konec vzduchotechniky.
+- *Cedule „VZDUCHOTECHNIKA – NEZAKRÝVAT“* se smutným smajlíkem.
+- Hra hráče k žádnému „řešení“ nenavádí. Na co hráč přijde, to si vymyslel sám.
+
+### 1. patro – personální oddělení (HR)
+Béžové stěny, šedý koberec a **blikající zářivky**. Kancelář jako z devadesátých let.
+- *Stůl paní Zahořklé:* v šuplíku je schovaná čokoláda. Dá se vzít jen v době oběda, když Ludmila není v místnosti.
+- *Starý počítač* (Windows 98): v archivu je loňský report, který zkrátí psaní na 20 minut. Dá se tu i přečíst zápis z porady 2003 nebo zahrát Hledání min.
+- *Kávovar „POUZE PRO HR“:* lepší káva než v kuchyňce. Když se díváš, Ludmila si hlasitě odkašle.
+- *Nástěnka:* oznámení o povinném teambuildingu, hledaná sešívačka a týdenní menu („zdravá středa“).
+- *Certifikát ISO 9001* z roku 1998, plakát „KVALITA je naše priorita (1994)“ a prázdný stůl pro kolegu, který nenastoupil od roku 2021.
+
+### 2. patro – marketing
+
+**Chodba**
+Zleva doprava: dveře do open spacu, výtah, automat, dveře do **kuchyňky** a nástěnka.
+- *Automat na sladkosti:* tyčinka se zasekne, po třech ranách vypadnou dvě. Když automatem zatřeseš, vypadne lísteček „Vidím tě. — Údržba“.
+- *Lavička u výtahu:* „Čeká se tu na výtah, na zpětnou vazbu a na důchod.“
+- *Nástěnka:* „Myčku vyndává ten, kdo ji naposledy viděl plnou.“ Zatím ji nikdo plnou neviděl.
+
+**Marketing – open space**
+Široká kancelář (posouvá se kamera) a hráčovo pracoviště.
+- *Tvůj počítač:* na začátku modrá obrazovka („Kontaktujte IT. IT nekontaktujte.“). Restart nepomůže, kopnutí uleví jen hráči a na rámečku je lísteček s číslem na helpdesk. Po opravě se na něm píše report, čtou e-maily, hraje solitaire nebo objednávají květiny z e-shopu.
+- *Pevná linka* na stole vedle monitoru: samostatný předmět, kterého si hráč musí všimnout. Rychlá volba: 1 IT helpdesk, 2 květinářství, 3 pizzerie („doručujeme jen do suterénu, máme tam stálé zákazníky“).
+- *Tiskárna:* bliká, zasekává se a „tiskne jen tehdy, když se nedíváš“.
+- *Flipchart* s Q3 cíli, *tabule* „SPRINT 47 – DEADLINE: VČERA“, stůl Kreativky (14 odstínů béžové), opuštěný stůl Ajťáka („Jsem ve sklepě. Tam se taky neptej.“), *server* PROD-01.
+- *Barel s vodou* a *firemní fíkus Bohouš*, který žíznivě vadne.
+- *Gauč:* krátký odpočinek, „nikdo si nevšiml. Doufáš.“
+
+**Kuchyňka** (vstup z chodby)
+- *Myčka* s hrnkem „Nejlepší zaměstnanec“, *kávovar* (espresso s sebou nebo na místě, „cappuccino bez mléka“), *lednice* s výhrůžným lístečkem, *mikrovlnka* a firemní ovoce.
+
+### 3. patro – vedení společnosti
+
+**Předsíň ředitele**
+Výtah ústí rovnou do předsíně. Vlevo je výtah, uprostřed stůl asistentky Venduly a vpravo dveře do ředitelny („ING. VRÁNA“).
+- *Stůl asistentky:* v šuplíku je klíček od její skříňky. Prohledat se dá jen, když Vendula není u stolu.
+- *Skříňka asistentky:* náhradní halenka, deodorant, plyšový jednorožec a… to, co chce Kája.
+- *Křesla pro čekající* s časopisy „Golf Revue“ z roku 2016, zarámované **firemní hodnoty** „SÍLA · DISCIPLÍNA · CÍLEVĚDOMOST · PROFIT“ (někdo připsal tužkou „Lidi?“ a někdo jiný to vygumoval) a ředitelův kalendář (golf, golf, porada o golfu).
+
+**Kancelář ředitele**
+Ředitel tu opravdu hraje **minigolf na koberci**: přes perský koberec je natažená umělá dráha s jamkou „Q3“ a on s holí v ruce pateuje, míček kvartálně míjí jamku. Kolem mahagonový stůl, kožená pohovka na „zpětnou vazbu“, knihovna, ve které jsou „jen hřbety nalepené na desce“, a fotka ředitele s golfovou holí.
+
+### −1 Suterén – IT
+
+**Chodba před IT kanceláří**
+Šero, beton, blikající zářivky a kapající trubky. Zleva doprava: výtah, dveře do úklidové komory, trubky, cedule „POZOR – OBJEKT STŘEŽEN VYSAVAČEM“ a **dveře do IT** („NEKLEPAT. NAPIŠTE TICKET.“) se skenerem.
+- *Obličejový skener:* hráčův obličej nepozná („Zaměstnanec? Nepravděpodobné.“), kartu nebere („od roku 2015“), ředitelský výraz odmítne („Ředitel do sklepa nesmí“). Fotku šéfa IT ale pustí.
+- *Kamery* (jedna s PIR čidlem, další v uvadlé kytce), *robotický vysavač* s „minou“ z kartonu, který jezdí sem a tam, a hučící *ventilace*.
+
+**IT oddělení**
+Kancelář bez oken a pořádný bordel.
+- Monitory, sedm krabic od pizzy (v jedné je pizza, nikdo neví ve které) a koš přetékající plechovkami a kabely.
+- Ponožka na gauči a druhá pod Ondrovým stolem.
+- *Pingpongový stůl:* síťka je z ethernetového kabelu. Jedna hra s Mirkem za den (−stres, Mirek se u každého bodu ptá AI).
+- *Plakát Star Wars* s podpisem „Kája, 1999, fronta na premiéru“, „pojištěný líp než servery“, a plakát „NEPTEJ SE (ale napiš ticket)“.
+- *Serverovna* v rohu: servery „PROD-02“ a „AI – NEVYPÍNAT“ a mezi nimi **basy piva** („chlazení serverů“ na faktuře).
+- Tabule „UPTIME 99,9 % (zbytek: pondělí)“ a „Pingpong turnaj – finále v pátek v 9:00 (pracovní doba)“.
+- Na stole Káji stojí vitrína s trofejemi a jedním volným místem.
+
+**Úklidová komora**
+Regály s čisticími prostředky, kbelík s mopem, „který je starší než výtah“, a krabice **ztráty a nálezy** s věcmi z vánočního večírku 2019. Hlídá ji uklízečka Božena.
+
+---
+
+## Postavy
+
+### Hráč
+**Junior marketér**, jméno si hráč zadá sám (výchozí *José Ernando*). Je to obyčejný člověk v neobyčejně absurdní firmě a své okolí komentuje s ironickým nadhledem.
+
+### Ludmila Zahořklá – HR recruiter
+Kolem padesáti, unavená, byrokratická a sarkastická. Ve firmě je 27 let a „přežila čtyři ředitele, tři fúze a jednu digitální transformaci“. Vede vstupní dotazník.
+- *Fráze:* „*vzdychne si*“, „No super…“, „Typické.“, „Zapíšu si to.“
+- *Rutina:* 8–12 HR, 12–13 oběd v kuchyňce („Na obědě nejsem personální oddělení. Jsem jen žena s řízkem.“), od 13 zase HR.
+- *Skrytá stránka:* když jí vrátíš ukradenou čokoládu, poprvé za 27 let roztaje.
+
+### Recepční Dana
+Milá, trochu ironická a „monitoruje vstupní prostory“. Na recepci je 12 let a „ještě se rozkoukává“. Nováčka pošle na personální a později dává rady (kde je ředitel, kuchyňka, kuřárna). Ranního ptáčete se zeptá, jestli je taky ranní.
+
+### Ředitel Vrána
+Šéf se svou vlastní logikou. Mluví v buzzwordech („Synergie!“), chce, aby v reportu „všechno rostlo, i to, co klesá“, hraje golf („to je taky networking“), v kanceláři minigolf („Každý pat je rozhodnutí. Každá jamka je kvartál.“) a cizí práci si přivlastňuje. Na stížnost na nefunkční počítač (nabízí se, až když ji hráč opravdu zažil) odpoví „Co jsem právě říkal? Synergie!“. Reporty nečte, kouká jen na barvy grafů.
+
+### Ajťák Ondra – IT podpora
+Sluchátka, tři monitory, cedulka „NEPTEJ SE“. Sedí ve sklepě („Nepotřebujem okna. Svět je v monitoru.“). Nahoru nechodí, ale vzdáleně to spraví. Bez ticketu nic nedělá a bez kafe nefunguje, „ani on, ani tvůj počítač“. Na oběd chodí v 11:59, aby měl nejlepší místo u mikrovlnky („Na obědě nejsem IT. Jsem jen chlap s gulášem.“). Spřízněnou duši (perk Sova) pozná a pomůže jí i bez kafe: „Sovy drží spolu.“
+
+### Ajťák Kája – IT podpora, 2. linie
+Culík, brýle a vitrína s trofejemi (rozlitá klávesnice, myš z roku 1998). Jako jediný je ochotný jít nahoru osobně, ale jen za protislužbu: **podprsenku asistentky ředitele** („Do vitríny. Je to sázka. Neptej se.“). Kdo ho nahlásí, pro toho bude navždy „udavač“.
+
+### Ajťák Mirek – operátor AI
+Všechno přeposílá AI („AI říká, ať se zeptáš AI.“). Má plný úvazek, protože „kontroluje, jestli AI kontrolovala“. Nevědomky prozradí, že skener zná šéfa IT líp než ajťáky.
+
+### Asistentka Vendula – asistentka ředitele
+Strážkyně předsíně ve 3. patře. Je přísná, sebevědomá a „ví, kdo co bere z kuchyňky“. Bez karty nikoho nepustí. Na oběd chodí ve dvanáct a ráda zdůrazňuje, že skříňku má zamčenou. Za dvanáct let jí nikdo neposlal ani kaktus. Když jí někdo objedná květiny, jde si pro ně na půl hodiny na recepci a předsíň zůstane bez dozoru. Kdo ji osobně požádá o podprsenku, toho do deseti minut vyhodí Ludmila.
+
+### Uklízečka Božena – úklid
+Starší, robustní a nic ji nepřekvapí („Já nečumím. Já vidím špínu.“). Obchází budovu (komora, chodba, recepce, sklep) a hlídá ztráty a nálezy. Když se jí hráč přizná, pro koho to je, podprsenku z vánočního večírku mu dá sama: „Kája to taky nepozná.“
+
+### Šéf IT Radek Šváb a operátor Pavel
+Postavy mimo scénu. Radek je jen fotka na nástěnce a hlas v telefonu, když volá Ludmila. Pavel z helpdesku založí ticket č. 4711 s odhadem vyřešení „příští kvartál“.
+
+### Kreativka Bára – grafická designérka
+Kreativní, veselá a vapuje mango („to je aromaterapie“). Dělá logo, které je kruh, a klient chce, aby byl „víc kulatý“. Prozradí korporátní barvy („dynamická modř a progresivní oranž“). Má ráda fíkus Bohouše.
+
+### Údržbář Novák – správa budovy
+Starý harcovník, který „pracuje tu od dob státní tiskárny“ a tiskárny nesnáší. Má plno klíčů, „protože nikdo nic nezamyká“. Každou celou hodinu chodí na čtvrt hodiny kouřit za budovu a tam pouští drby. Kdo s ním v kuřárně promluví, tomu nechá zapalovač („Mám jich dvacet.“). Tiskárnu opraví kopnutím „z levé strany, na úrovni loga“.
+
+---
+
+## Questy
+
+### Hlavní linka: „První den“
+
+1. **Ohlas se na recepci.** Dana tě pošle na personální.
+2. **Vstupní dotazník u Ludmily** (1. patro). Výběr perků, získáš zaměstnaneckou kartu.
+3. **Ohlas se u ředitele** (3. patro, vedení). Bez dotazníku pro něj „neexistuješ“. Pak zadá **čtvrtletní report do 17:00**.
+4. **Rozchoď počítač** – IT řetězec (viz níže).
+5. **Napiš report** (1 h, s archivem z HR jen 20 min, s nepřátelským IT o 20 min víc).
+6. **Vytiskni ho.** Tiskárna se zasekne v „zásobníku C“, takže je potřeba najít údržbáře Nováka.
+7. **Vyzvedni report** („ještě teplý, voní tonerem a úspěchem“).
+8. **Odevzdej ho řediteli.** Hotovo, a můžeš jít domů hlavním vchodem.
+
+### IT řetězec: modrá smrt
+1. **Modrá obrazovka.** Restart nepomůže a počítač na IT nezavolá. Hráč si musí všimnout **pevné linky** na stole.
+2. **Hlasový automat** („Centrum digitální podpory“) je obří strom zdvořile absurdních voleb. Každé zmáčknutí stojí minutu a trochu stresu, z každé úrovně se dá vrátit hvězdičkou do hlavní nabídky a operátor (0) je „vyhrazen členům vedení“. Ukázky větví:
+   - *hardware:* přítomné × nereagující × „jen v evidenci majetku“ zařízení. „Zařízení je přítomno, zapnuto, a přesto voláte.“ Popis zvuku („ticho, které je slyšet“ → HR). Upřesnění odstínu modré (královská, ocelová, dynamická korporátní = „to je brand“, se smutným smajlíkem).
+   - *software:* e-maily („pro snížení počtu e-mailů zašlete e-mail“), platforma Corpora Synergy (sdílení na roadmapě 2027), operační systém („systém, který nic nehlásí, je zdravý systém“).
+   - *přístupy:* obnova hesla vyžaduje heslo, nezaložený účet je „nezablokovatelný“, hlasové ověření pozná hráče jako „Sešívačku z HR“.
+   - *jiný požadavek:* velmi urgentní požadavky jen s číslem ticketu, který přidělí operátor.
+   K operátorovi vede jediná cesta: modrá obrazovka se smutným smajlíkem → „trvám na řešení“ → průzkum spokojenosti → eskalace dopadu → kritický dopad s potvrzením směrnice 412/2024. Pak automat hlásí „Vyčerpali jste všechny možnosti samoobsluhy. Jsme na vás hrdí.“ a nabídne už jen dvě možnosti: **9 – operátor**, nebo **zavěsit**. Fronta trvá 25 minut (+stres). Operátor Pavel založí **ticket č. 4711** a prozradí, že IT sedí v suterénu („výtahem na mínus jedna“), „ale dovnitř vás stejně nepustíme“.
+3. **Dostat se do IT.** Dveře jsou zamčené a skener hráče nepozná. Dvě cesty:
+   - **Fotka šéfa IT:** po prvním kliknutí na skener si vzpomenout na portrét Radka na zdi slávy v recepci, vzít fotku a přiložit ji ke skeneru („Vítejte, Radku. Máte 4 812 nevyřešených ticketů.“).
+   - **Kouř ve ventilaci:** po prozkoumání vyústění šachty v uličce vytáhnout karton z kontejneru v kuřárně, zastrčit ho do vyústění šachty a zapálit (zapalovač je od Nováka). Ventilace „funguje obráceně, jako všechno v téhle firmě“, a kouř nasaje do sklepa. Ajťáci otevřou dveře a větrají (−1 karma). Na tohle řešení musí hráč přijít sám, hra ho k němu nenavádí.
+4. **V IT se ti vysmějí** (Ondra, Kája, Mirek a AI) a nahoru nikdo nejde. Řešení:
+   - **Poctivě:** ticket + kafe (hrnek z myčky → kávovar) → Ondra to spraví vzdáleně. Se **Sovou** stačí ticket.
+   - **Kájův obchod:** donést mu podprsenku asistentky ředitele. Pak jde nahoru osobně (−1 karma). Zdroje:
+     - *skříňka asistentky:* když Vendula není u stolu (oběd 12–13, nebo půlhodina u květin na recepci, které jí hráč objedná telefonem či z e-shopu na zvolenou hodinu), vzít klíček ze šuplíku a skříňku vybrat (−2 karma);
+     - *ztráty a nálezy* v úklidové komoře, když tam Božena není (−1 karma);
+     - *Božena:* přiznat se, pro koho to je, a ona ji dá sama („Kája to taky nepozná.“).
+   - **Nahlásit to na HR:** Ludmila zavolá šéfovi IT a počítač je hned spravený (+1 karma). IT tě ale nenávidí: oslovuje tě „udavači“ a při psaní reportu ti pustí povinné aktualizace (+20 min).
+   - **Požádat asistentku osobně:** urazí se, zavolá Ludmilu a ta tě **vyhodí**. Konec hry.
+
+### Alternativní cesty díky perkům
+
+| Perk | Co odemyká |
+|---|---|
+| 🦉 **Sova** | Ajťák opraví PC **bez kafe**, stačí ticket („Taky jsi byl vzhůru do tří?“). Ráno ale rychleji ubývá energie. |
+| 🌅 **Ranní ptáče** | U šéfa „Jsem tu už od sedmi“ (+karma). Dana se potěší, ranní káva dává víc energie. |
+| 🚬 **Kuřák** | Pauza s Novákem za budovou. Prozradí, že šéf chce **modré a oranžové grafy**, a report pak dostane víc karmy. Od začátku má cigarety, ale zapalovač zapomněl doma. Dokud mu ho nedá Novák, u popelníku jen nadává. Bez cigarety roste stres. |
+| 🚭 **Nekuřák** | Pomaleji ubývá energie. Vlastní hláška s Kreativkou („vapuju mango“). |
+
+### Vedlejší úkoly a drobnosti
+- **Fíkus Bohouš:** natočit vodu z barelu a zalít ho (+karma). Když se pochlubíš Kreativce, další karma.
+- **Ludmilina čokoláda:** během oběda ji ukradni ze šuplíku a vrať jí ji (+2 karma a dojemná chvíle).
+- **Archiv na starém PC:** loňský report jako zkratka.
+- **Korporátní barvy:** zjistit je od Kreativky nebo od Nováka a zaujmout šéfa.
+- **Péče o sebe:** káva, HR kávovar (jednou denně), tyčinka z automatu, gauč, solitaire.
+
+### Konec dne
+V 17:00 (nebo dřív hlavním vchodem) se ukáže shrnutí: jestli je report odevzdaný, karma, perky, energie a stres. K tomu případné incidenty („požární poplach ve sklepě, pachatel neznámý, zatím“) a vztah s IT („tě nenávidí“, nebo „legenda, ve vitríně je nová trofej“). Hodnocení se liší podle toho, jak daleko hráč došel. Pokud nevyplnil ani dotazník, „oficiálně tu dnes vůbec nebyl“.
+
+**Vyhazov** je jediný konec, po kterém nenásleduje další den: „Tvůj první pracovní den skončil dřív než oběd.“ Uložená hra se smaže.
+
+---
+
+## Dialogy
+
+### Jak fungují
+- Okno dialogu je ve spodní části obrazovky: vlevo portrét se jménem a pozicí, uprostřed historie rozhovoru, vpravo očíslované volby.
+- Repliky NPC se **postupně vypisují** a dají se přeskočit.
+- Volby se mění podle stavu hry: předměty v inventáři, splněné kroky, perky, denní doba a místo, kde postava zrovna je (Ajťák mluví jinak v kuchyňce než u stolu).
+- Některé volby jsou **jednorázové**: vtipná otázka se dá položit jen jednou.
+- Předměty mají vlastní „dialogy“ s vypravěčem (kávovar, nástěnka, počítač, pevná linka, skener, vyústění šachty). Výtah má místo dialogu vlastní ovládací panel s tlačítky pater, kde hráč vybírá akce.
+- V jednom rozhovoru může mluvit víc postav. Když se ajťáci smějí, ozve se postupně Ondra, Kája i Mirek. Telefonát s helpdeskem vede hlasový automat a operátor.
+
+### Styl
+Krátké věty, rychlé pointy a hodně kontrastu mezi formálním a lidským tónem. Každá postava má poznatelný hlas:
+
+> **Ludmila:** *vzdychne si* No super, další, který neví, na co se ho ptám…
+
+> **Ředitel Vrána:** A pamatujte – v reportu musí všechno růst. I to, co klesá.
+
+> **Ajťák:** Bez kafe nefunguju. Ani já, ani tvůj počítač.
+
+> **Údržbář Novák:** Zásobník C? Ten neexistuje. Klasika.
+
+> **Dana:** Já nečumím. Já monitoruju vstupní prostory.
+
+> **Kreativka:** Je to kruh. Klient chce, aby byl víc kulatý.
+
+> **Ajťák Ondra:** Hele. Nahoru nechodíme. Nahoře je denní světlo a ředitel. Obojí nám škodí.
+
+> **Hlasový automat:** Modrá je barva důvěry, stability a klidu. Byla vybrána po čtyřech workshopech a jednom teambuildingu. Smajlík je smutný, aby uživatel nebyl na svůj smutek sám.
+
+> **Asistentka Vendula:** Pan ředitel má strategický meeting. Hraje minigolf na koberci. A nešlapejte na jamku.
+
+> **Asistentka Vendula:** Dost dlouho na to, abych věděla, kdo co bere z kuchyňky. A kdo co bere odjinud.
+
+> **Uklízečka Božena:** Všechno, co tu lidi ztratí. Klíče, nervy, podprsenky z vánočního večírku. Nesahat.
+
+### Vstupní dotazník (Ludmila)
+Klíčový rozhovor hry, který určuje, jakou postavu hráč hraje:
+1. **Ranní ptáče, nebo noční sova?** Kdo se zeptá „Co to znamená?“, dostane podrážděné vysvětlení a musí si vybrat „tentokrát přímo“.
+2. **Kouříte?** Nekuřák: „aspoň nebudete smrdět kouřem“. Kuřák: „aspoň budete mít společnost za budovou“.
+3. **Jak se stavíte k teambuildingům?** Každá odpověď skončí stejně byrokraticky („Zapíšu si ‚podezřelé‘.“).
+
+---
+
+*Obsah hry je v souboru `web/js/data.js`. Technický popis a návod, jak přidávat obsah, najdeš v `web/README.md`.*
