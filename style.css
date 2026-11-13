@@ -120,3 +120,73 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: #f2c14e; }
 .lift-small:hover { background: rgba(0,0,0,.22); }
 
 input[type=range] { width: 170px; accent-color: #f2c14e; }
+
+/* ---------- vztahy s NPC: chladný byrokratický dashboard ---------- */
+#btn-rel { right: 70px; }
+.rel-panel { width: 640px; max-height: 620px; display: flex; flex-direction: column; background: #e9e6dc; color: #1d2126; border: 2px solid #56616d; border-radius: 6px; box-shadow: 0 24px 60px rgba(0,0,0,.6); font-family: "Courier New", Consolas, monospace; }
+.rel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 18px; border-bottom: 2px solid #56616d; background: #d9d5c7; }
+.rel-head b { letter-spacing: .08em; font-size: 16px; }
+.rel-head span { font-size: 11px; opacity: .7; }
+#rel-list { overflow-y: auto; padding: 4px 18px; }
+.rel-row { display: grid; grid-template-columns: 1fr 130px 130px; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #9aa3ad; }
+.rel-who b { display: block; font-size: 15px; }
+.rel-who small { font-size: 12px; opacity: .7; }
+.rel-level { font-weight: 700; text-transform: uppercase; font-size: 13px; letter-spacing: .05em; }
+.rel-empty { padding: 30px 0; text-align: center; opacity: .7; }
+.rel-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 18px; border-top: 2px solid #56616d; font-size: 12px; }
+
+/* ---------- monitor počítače ---------- */
+#desktop { position: absolute; inset: 0; z-index: 8; background: #0b0d12; display: flex; flex-direction: column; font-family: "Segoe UI", Tahoma, sans-serif; color: #1d2126; }
+.dk-login { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: radial-gradient(circle at 50% 35%, #2f6fb5, #123a6b 70%); color: #fff; }
+.dk-avatar { width: 110px; height: 110px; border-radius: 50%; background: #dfe6ee; color: #123a6b; display: flex; align-items: center; justify-content: center; font-size: 42px; font-weight: 700; border: 4px solid rgba(255,255,255,.6); }
+.dk-user { font-size: 26px; font-weight: 600; }
+.dk-input { width: 280px; padding: 10px 12px; font-size: 17px; border: 2px solid rgba(255,255,255,.5); border-radius: 4px; background: rgba(0,0,0,.25); color: #fff; outline: none; text-align: center; font-family: inherit; }
+.dk-input:focus { border-color: #fff; }
+.dk-btn { padding: 9px 18px; font-size: 15px; border-radius: 4px; border: 1px solid rgba(0,0,0,.3); background: #f2c14e; color: #1d1d1d; font-weight: 600; cursor: pointer; font-family: inherit; }
+.dk-btn:hover { background: #ffd56b; }
+.dk-btn.small { padding: 5px 12px; font-size: 13px; }
+.dk-btn.wide { display: block; width: 100%; margin-top: 8px; text-align: left; }
+.dk-msg { min-height: 20px; font-size: 14px; color: #ffd0c8; max-width: 520px; text-align: center; }
+.dk-hint { font-size: 13px; opacity: .8; font-style: italic; }
+.dk-link { background: none; border: 0; color: #cfe1f5; text-decoration: underline; cursor: pointer; font-size: 13px; font-family: inherit; }
+.dk-brand { position: absolute; bottom: 16px; font-size: 12px; opacity: .6; letter-spacing: .08em; }
+.dk-desktop { flex: 1; position: relative; background: linear-gradient(160deg, #1d6f8f, #0f3f6b 60%, #0b2a4a); overflow: hidden; }
+.dk-wall { position: absolute; right: 60px; bottom: 50px; font-size: 84px; font-weight: 800; letter-spacing: .14em; color: rgba(255,255,255,.12); text-align: right; line-height: 1; }
+.dk-wall small { display: block; font-size: 22px; letter-spacing: .3em; margin-top: 8px; }
+.dk-icons { position: absolute; left: 18px; top: 18px; display: flex; flex-direction: column; flex-wrap: wrap; gap: 10px; max-height: 620px; }
+.dk-icon { width: 104px; padding: 8px 4px; background: none; border: 1px solid transparent; border-radius: 4px; color: #fff; font-size: 13px; cursor: pointer; font-family: inherit; text-shadow: 0 1px 3px #000; }
+.dk-icon span { display: block; font-size: 40px; line-height: 1.1; text-shadow: none; }
+.dk-icon:hover { background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.35); }
+.dk-taskbar { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: #1b2430; color: #e8edf3; font-size: 13px; }
+.dk-start { padding: 6px 14px; background: #2f6fb5; color: #fff; border: 0; border-radius: 3px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.dk-task { padding: 5px 12px; background: rgba(255,255,255,.12); border-radius: 3px; min-width: 20px; }
+.dk-task:empty { display: none; }
+.dk-spacer { flex: 1; }
+.dk-who { opacity: .7; }
+.dk-tb { padding: 5px 10px; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 3px; cursor: pointer; font-family: inherit; font-size: 12px; }
+.dk-tb:hover { background: rgba(255,255,255,.22); }
+.dk-clock { font-variant-numeric: tabular-nums; font-weight: 700; padding-left: 6px; }
+.dk-win { position: absolute; left: 150px; top: 34px; right: 40px; bottom: 30px; background: #f4f5f7; border: 1px solid #56616d; border-radius: 6px; box-shadow: 0 16px 40px rgba(0,0,0,.5); display: flex; flex-direction: column; overflow: hidden; }
+.dk-title { display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; background: #2f6fb5; color: #fff; font-weight: 600; font-size: 14px; }
+.dk-title button { background: #c0392b; color: #fff; border: 0; width: 28px; height: 22px; border-radius: 3px; cursor: pointer; }
+.dk-toolbar { padding: 6px 10px; border-bottom: 1px solid #cfd5dc; background: #e9ecf0; }
+.dk-ol { flex: 1; display: grid; grid-template-columns: 190px 330px 1fr; min-height: 0; }
+.dk-ol.two { grid-template-columns: 330px 1fr; }
+.dk-folders { background: #e1e6ec; padding: 8px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid #cfd5dc; }
+.dk-folders button { text-align: left; padding: 7px 8px; border: 0; background: none; border-radius: 3px; cursor: pointer; font-family: inherit; font-size: 13px; }
+.dk-folders button.on { background: #2f6fb5; color: #fff; }
+.dk-mails { overflow-y: auto; border-right: 1px solid #cfd5dc; background: #fff; }
+.dk-mail { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-bottom: 1px solid #e3e7ec; background: none; cursor: pointer; font-family: inherit; }
+.dk-mail b { display: block; font-size: 13px; }
+.dk-mail span { display: block; font-size: 13px; color: #33404d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-mail small { font-size: 11px; color: #7a8693; }
+.dk-mail:hover { background: #eef3f9; }
+.dk-mail.on { background: #d6e6f7; }
+.dk-read { padding: 14px 18px; overflow-y: auto; font-size: 14px; line-height: 1.5; background: #fff; }
+.dk-read h4 { margin: 0 0 6px; font-size: 17px; }
+.dk-meta { font-size: 12px; color: #56616d; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #e3e7ec; }
+.dk-empty { padding: 24px; color: #7a8693; text-align: center; font-size: 13px; }
+.dk-modal { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+.dk-compose { left: 300px; right: 300px; top: 150px; bottom: auto; padding-bottom: 14px; }
+.dk-compose p { margin: 12px 14px 4px; font-size: 14px; }
+.dk-compose .dk-btn { margin: 8px 14px 0; width: calc(100% - 28px); }

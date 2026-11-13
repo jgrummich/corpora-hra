@@ -5,10 +5,15 @@
 
 const D = GAME_DATA;
 const FLOOR_TOP = 300;
+const REL_NAMES = ['', 'nepřátelsky', 'chladně', 'neutrálně', 'přátelsky', 'důvěrně'];
 const DAYS = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle'];
-const SAVE_KEY = 'corpora_save_v2';
+const SAVE_KEY = 'corpora_save_v3';
 const SET_KEY = 'corpora_settings_v1';
-const DAY_LEN = (D.dayEnd - D.dayStart) * 60; // herní minuty
+// Herní minuty se počítají od D.dayStart (nejdřívější možný příchod).
+// Konec dne (D.dayEnd) i začátek (D.startHour) můžou být funkce – závisí na percích.
+const SPEED_LEN = 9 * 60; // „délka dne“ v nastavení = 9 herních hodin
+const HOME = 'home';      // NPC mimo budovu (ještě nepřišlo / už odešlo)
+function dayLen() { return G.state ? (U.val(D.dayEnd, api) - D.dayStart) * 60 : 1e9; }
 
 // ---------------------------------------------------------------------
 //  Nastavení (ukládá se do localStorage)
@@ -37,7 +42,7 @@ function buildRooms() {
       o.wall = !!o.P.wall;
       o.id = o.id || `${id}_${i}`;
       o.room = id;
-      o.interactive = !!(o.name && (o.look || o.onUse || o.dialog || o.to || o.panel));
+      o.interactive = !!(o.name && (o.look || o.onUse || o.dialog || o.to || o.panel || o.pc));
     });
     const blockers = r.objects
       .filter((o) => !o.wall && o.block !== false && o.d)
@@ -133,12 +138,28 @@ const api = {
   add: (k, n = 1) => { G.state.flags[k] = (G.state.flags[k] || 0) + n; UI.refresh(); },
   has: (id) => G.state.inv.includes(id),
   give: (id) => { if (!api.has(id)) { G.state.inv.push(id); Sound.sfx('item'); } UI.refresh(); },
+  // vztahy s NPC: 1 nepřátelsky … 3 neutrálně … 5 důvěrně
+  rel: (id) => (G.state.rel[id] ?? 3),
+  relAdd: (id, n, silent) => {
+    const before = api.rel(id), after = U.clamp(before + n, 1, 5);
+    G.state.rel[id] = after;
+    G.state.met[id] = true;
+    if (after !== before && !silent && G.npcs[id]) UI.toast(`Vztah · ${G.npcs[id].name}: ${REL_NAMES[after]} ${after > before ? '▲' : '▼'}`);
+    return after;
+  },
+  met: (id) => !!G.state.met[id],
+  /** Otevře dialog (např. z onTick): id dialogu, volitelně NPC a počáteční uzel. */
+  dialog: (id, npcId, node) => { if (G.mode === 'play') Dialog.start(id, npcId ? G.npcs[npcId] : null, node); },
+  /** Doručí hráči e-mail do Outlooku. */
+  mail: (m) => { G.state.mails.unshift({ time: `${api.dayName} ${api.timeStr}`, ...m }); UI.toast('📧 Nový e-mail v Outlooku'); },
+  /** NPC v dané místnosti (pro kreslení průhledu přes sklo apod.). */
+  npcsIn: (room) => Object.values(G.npcs).filter((a) => a.room === room),
   /** Zvukový efekt (viz audio.js). */
   sfx: (name) => Sound.sfx(name),
   take: (id) => { G.state.inv = G.state.inv.filter((x) => x !== id); UI.refresh(); },
   say: (text, who = 'player') => say(who, text),
   toast: (t) => UI.toast(t),
-  advance: (m) => { G.state.minutes = Math.min(DAY_LEN, G.state.minutes + m); tickStats(m); UI.updateClock(); },
+  advance: (m) => { G.state.minutes = Math.min(dayLen(), G.state.minutes + m); tickStats(m); UI.updateClock(); },
   npcRoom: (id) => G.npcs[id] && G.npcs[id].room,
   endDay: () => endDay(),
   // perky
@@ -160,8 +181,12 @@ const api = {
   get name() { return G.state ? G.state.name : D.player.name; },
   get company() { return D.company; },
   get hour() { return D.dayStart + (G.state ? G.state.minutes : 0) / 60; },
+  get mode() { return G.mode; },
+  get mails() { return G.state ? G.state.mails : []; },
   get day() { return G.state ? G.state.day : 1; },
   get dayName() { return DAYS[(api.day - 1) % 7]; },
+  /** Den v týdnu: 1 = pondělí … 7 = neděle. */
+  get dow() { return ((api.day - 1) % 7) + 1; },
   get timeStr() { const m = Math.floor(G.state.minutes); return `${U.pad2(D.dayStart + Math.floor(m / 60))}:${U.pad2(m % 60)}`; },
   get room() { return G.room && G.room.id; },
 };
@@ -186,8 +211,9 @@ function say(who, text) {
 // ---------------------------------------------------------------------
 function newState(name) {
   return {
-    v: 2, name: name || D.player.name, day: 1, minutes: 0, room: D.start.room, player: { x: D.start.x, y: D.start.y, facing: 1 },
+    v: 3, name: name || D.player.name, day: 1, minutes: ((D.firstDayStart ?? D.dayStart) - D.dayStart) * 60, room: D.start.room, player: { x: D.start.x, y: D.start.y, facing: 1 },
     flags: {}, inv: [], seen: {}, npcs: {}, perks: [], stats: { ...(D.startStats || {}) },
+    rel: {}, met: {}, mails: [],
   };
 }
 
@@ -202,7 +228,7 @@ function schedIndex(def, hour) {
 function placeNpcBySchedule(a) {
   const idx = schedIndex(a.def, api.hour);
   a.schedIdx = idx;
-  if (idx >= 0) { const e = sched(a.def)[idx]; a.room = e.room; a.x = e.x; a.y = e.y; } else { a.room = a.def.room; a.x = a.def.x; a.y = a.def.y; }
+  if (idx >= 0) { const e = sched(a.def)[idx]; a.room = e.room; a.x = e.x; a.y = e.y; } else if (a.def.schedule) { a.room = HOME; a.x = 0; a.y = 0; } else { a.room = a.def.room; a.x = a.def.x; a.y = a.def.y; }
   a.stop();
 }
 
@@ -244,7 +270,7 @@ function snapshot() {
 function saveGame(silent) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); if (!silent) UI.toast('Hra uložena 💾'); } catch (e) { if (!silent) UI.toast('Uložení se nepovedlo.'); }
 }
-function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.v === 2 ? s : null; } catch (e) { return null; } }
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.v === 3 ? s : null; } catch (e) { return null; } }
 
 function startNewGame(name) {
   setupWorld(newState(name));
@@ -270,7 +296,10 @@ function endDay() {
 }
 function nextDay() {
   const s = G.state;
-  s.day += 1; s.minutes = 0; s.room = D.start.room; s.player = { x: D.start.x, y: D.start.y, facing: 1 }; s.npcs = {};
+  s.day += 1;
+  while (D.skipWeekends && (s.day - 1) % 7 >= 5) s.day += 1; // sobota a neděle se nehrají
+  s.room = D.start.room;
+  s.minutes = ((D.startHour ? U.val(D.startHour, api) : D.dayStart) - D.dayStart) * 60; s.player = { x: D.start.x, y: D.start.y, facing: 1 }; s.npcs = {};
   setupWorld(s);
   G.mode = 'play';
   UI.showScreen(null);
@@ -291,8 +320,30 @@ function updateSchedules() {
 }
 
 function npcGo(a, e) {
-  if (a.room === e.room) { a.walkTo(e.x, e.y); return; }
-  const place = () => { a.room = e.room; a.x = e.x; a.y = e.y; a.stop(); };
+  if (a.room === e.room) { if (e.room !== HOME) a.walkTo(e.x, e.y); return; }
+  const place = () => { a.room = e.room; a.x = e.x || 0; a.y = e.y || 0; a.stop(); };
+  // do budovy se chodí a z budovy odchází hlavním vchodem na recepci
+  const lobby = D.start.room;
+  const lobbyDoor = (room) => (room === lobby
+    ? Rooms[lobby].objects.find((o) => o.id === D.exitDoor)
+    : (() => { const pth = route(room, lobby); return pth && findDoor(room, pth[1]); })());
+  if (e.room === HOME) {            // odchod domů
+    if (a.room !== G.room.id) return place();
+    const door = lobbyDoor(a.room);
+    if (!door) return place();
+    const sp = standPoint(door);
+    a.walkTo(sp.x, sp.y, place);
+    return;
+  }
+  if (a.room === HOME) {            // příchod do práce
+    a.room = e.room;
+    const door = G.room.id === e.room ? lobbyDoor(e.room) : null;
+    if (!door) return place();
+    const sp = standPoint(door);
+    a.x = sp.x; a.y = sp.y;
+    a.walkTo(e.x, e.y);
+    return;
+  }
   const path = route(a.room, e.room);
   if (!path) return place();
   // dorazí do cílové místnosti: pokud tam je hráč, vejde dveřmi, jinak se rovnou objeví na místě
@@ -385,6 +436,12 @@ function useObject(o) {
     return changeRoom(o.to);
   }
   if (o.panel) return Lift.open(o);
+  if (o.pc && (!o.pcIf || o.pcIf(api))) {
+    const pc = D.pcs[o.pc], owner = pc && pc.owner && G.npcs[pc.owner];
+    // majitel je v místnosti → na jeho počítač se nesahá
+    if (owner && owner.room === G.room.id) return say(owner.id, U.val(pc.guard, api) || 'Na můj počítač mi nesahej.');
+    return Desk.open(o.pc, o);
+  }
   if (o.dialog) return Dialog.start(o.dialog, o);
   if (o.onUse) return o.onUse(api);
   if (o.look) api.say(U.val(o.look, api));
@@ -401,6 +458,7 @@ function changeRoom(to) {
     G.player.x = p.x; G.player.y = p.y;
     G.bubbles.clear();
     enterRoom(to);
+    if (D.onEnterRoom) D.onEnterRoom(api, to, from);
     saveGame(true);
   };
 }
@@ -462,7 +520,7 @@ const Lift = {
 // ---------------------------------------------------------------------
 const Dialog = {
   def: null, id: null, ent: null, nodeId: null,
-  start(id, ent) {
+  start(id, ent, node) {
     const def = D.dialogs[id];
     if (!def) { console.warn('Chybí dialog', id); return; }
     this.def = def; this.id = id; this.ent = ent;
@@ -472,7 +530,8 @@ const Dialog = {
     if (ent instanceof Actor) ent.paused = true;
     if (def.sound && def.sound.open) Sound.sfx(def.sound.open);
     UI.dialogOpen(ent);
-    this.goto(U.val(def.start, api) || 'start');
+    if (ent instanceof Actor) G.state.met[ent.id] = true;
+    this.goto(node || U.val(def.start, api) || 'start');
   },
   speaker(who) {
     if (who === 'player') return { name: G.state.name, actor: G.player };
@@ -547,6 +606,7 @@ const UI = {
     $('game-subtitle').textContent = D.subtitle;
     document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => this.action(b.dataset.act)));
     $('btn-menu').addEventListener('click', () => pause());
+    $('btn-rel').addEventListener('click', () => { if (G.mode === 'play') Rel.open(); });
     const sd = $('set-day'), ss = $('set-speed'), sn = $('set-names'), sg = $('set-debug'), st = $('set-typing');
     const so = $('set-sound'), sv = $('set-volume');
     so.checked = Settings.sound; sv.value = String(Math.round(Settings.volume * 100));
@@ -778,6 +838,8 @@ function initInput() {
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
     if (e.repeat) return;
     if (G.mode === 'lift') { if (k === 'escape') Lift.close(); return; }
+    if (G.mode === 'rel') { if (k === 'escape') Rel.close(); return; }
+    if (G.mode === 'desktop') { if (k === 'escape') Desk.close(); return; }
     if (G.mode === 'dialog') {
       if (UI.busy() && (k === ' ' || k === 'enter' || /^[1-9]$/.test(k))) { UI.skip(); return; }
       const n = parseInt(k, 10);
@@ -825,10 +887,10 @@ function update(dt) {
   if (!G.state) return;
 
   if (G.mode === 'play') {
-    const dm = dt * (DAY_LEN / (Settings.dayMinutes * 60));
+    const dm = dt * (SPEED_LEN / (Settings.dayMinutes * 60));
     G.state.minutes += dm;
     tickStats(dm);
-    if (G.state.minutes >= DAY_LEN) { G.state.minutes = DAY_LEN; endDay(); }
+    if (G.state.minutes >= dayLen()) { G.state.minutes = dayLen(); endDay(); }
     UI.updateClock();
     updateSchedules();
     keyboardMove(dt);
@@ -1068,7 +1130,12 @@ function render() {
   }
   // světlo podle denní doby
   const h = api.hour;
-  if (h > 15) { c.fillStyle = `rgba(255,120,40,${Math.min(0.14, (h - 15) * 0.07)})`; c.fillRect(0, 0, VIEW_W, VIEW_H); }
+  if (h > 15 && h <= 18) { c.fillStyle = `rgba(255,120,40,${Math.min(0.14, (h - 15) * 0.07)})`; c.fillRect(0, 0, VIEW_W, VIEW_H); }
+  if (h > 18) {   // po šesté se stmívá, kanceláře pustnou
+    c.fillStyle = `rgba(255,120,40,${Math.max(0, 0.14 - (h - 18) * 0.14)})`; c.fillRect(0, 0, VIEW_W, VIEW_H);
+    c.fillStyle = `rgba(8,12,40,${Math.min(room.outdoor ? 0.55 : 0.3, (h - 18) * 0.28)})`; c.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  if (h < 8) { c.fillStyle = `rgba(255,170,90,${(8 - h) * 0.08})`; c.fillRect(0, 0, VIEW_W, VIEW_H); }
   const vg = c.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.45, VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.95);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)');
   c.fillStyle = vg; c.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -1124,6 +1191,7 @@ function renderConsole() {
     <h4>Staty</h4><ul>${stats}</ul>
     <h4>Inventář</h4><ul>${inv}</ul>
     <h4>Flagy</h4><ul class="flags">${flags}</ul>
+    <h4>Hesla k počítačům</h4><ul class="flags">${Object.entries(D.pcs || {}).filter(([, pc]) => pc.password).map(([id, pc]) => `<li>${esc(id)}: <b>${esc(pc.password)}</b></li>`).join('')}</ul>
     <h4>Zkratky</h4>
     <div class="dev-btns">
       <button data-dev="time30">+30 min</button><button data-dev="time60">+1 h</button>

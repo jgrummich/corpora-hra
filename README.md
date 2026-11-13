@@ -33,6 +33,7 @@ web/
     ├── engine.js   # matematika, A* pathfinding na mřížce
     ├── draw.js     # procedurální grafika: katalog nábytku (PROPS) + kreslení postav
     ├── audio.js    # procedurální zvuk (Web Audio): ambience místností, lobby hudba, efekty
+    ├── apps.js     # okna nad hrou: vztahy s NPC (otáčkoměry) a monitor počítače (login, plocha, Outlook)
     ├── data.js     # OBSAH HRY: místnosti, předměty, NPC, dialogy, úkoly
     └── game.js     # herní smyčka, postavy, přechody, dialogový systém, ukládání
 ```
@@ -58,6 +59,12 @@ web/
 
 Ve všech funkcích máš k dispozici API `g`: flagy (`g.f`, `g.set`, `g.add`), inventář (`g.has`, `g.give`, `g.take`), perky (`g.perk`, `g.addPerk`), staty (`g.stat`, `g.mod`, `g.setStat`), čas (`g.hour`, `g.advance`), `g.goto`, `g.name` (jméno hráče), `g.company`, `g.say`, `g.toast` a `g.endDay`.
 
+**Pracovní den a porady**: rozvrh postavy skládá `workday({ day, meet, party, leave })`. První položka `day` je příchod, `meet` je místo v zasedačce ve dny porad, `leave` odchod domů (místnost `home` = mimo budovu). Texty porad jsou v `MEETINGS`, vyhodnocení v `meetingTick`, hráčovu pracovní dobu určují `startHour` a `dayEnd`.
+
+**Vztahy**: `g.rel('id')` vrací 1–5, `g.relAdd('id', +1)` vztah změní a ukáže oznámení.
+
+**Počítače**: přidej záznam do `pcs` (majitel, heslo, pošta, soubory, koš, ikony) a objektu v místnosti dej `pc: 'id'`. Když má stůl i jinou funkci (šuplík), použij pro počítač zvláštní objekt typu `hotspot`. E-mail hráči pošleš přes `g.mail({ from, subj, body })`.
+
 **Zvuk**: místnost si řekne o zvukové vrstvy přes `ambience: ['vent', 'robovac']`. Vrstvy jsou definované v `LAYERS` v `audio.js` (hvac, fluoro, vent, robovac, servers, keyboards, vending, fridge, outdoor, ventout, drip, putt, lobby). Efekt spustíš z obsahu přes `g.sfx('alarm')`, u volby dialogu přes `sfx: 'scanOk'` a u uzlu taky přes `sfx`. Dialog může mít `sound: { open, close, keys }` (telefon: zvednutí, zavěšení, tóny kláves).
 
 ## Herní systémy
@@ -72,7 +79,7 @@ Převzato z Godot verze (`Corpora`) a z prototypu `Corpora_poc`, pak rozšířen
 - dialogové okno: konverzace vlevo, volby vpravo, portrét mluvčího
 - inventář, úkoly, karma, ukládání do `localStorage` (automaticky i ručně)
 - *z Corpora_poc:* zadání jména hráče, firma Corpora a.s., HR Ludmila Zahořklá se vstupním dotazníkem, perky Ranní ptáče / Sova a Kuřák / Nekuřák, postupné vypisování textu, vývojářská konzole a lokace podle dokumentace (personální oddělení s blikajícími zářivkami, kávovarem „jen pro HR“, nástěnkou, šuplíkem s čokoládou a starým počítačem s archivem; kuřárna za budovou)
-- pět podlaží propojených výtahem s ovládacím panelem: −1 suterén (chodba před IT, IT oddělení, úklidová komora), P přízemí (recepce se zdí zaměstnanců měsíce, kuřárna, servisní ulička), 1 personální, 2 marketing (chodba, open space, kuchyňka), 3 vedení (předsíň s asistentkou, kancelář ředitele)
+- šest podlaží propojených výtahem s ovládacím panelem: 4 vedení, 3 zasedací patro s prosklenou meetingovkou, −1 suterén (chodba před IT, IT oddělení, úklidová komora), P přízemí (recepce se zdí zaměstnanců měsíce, kuřárna, servisní ulička), 1 personální, 2 marketing (chodba, open space, kuchyňka), 3 vedení (předsíň s asistentkou, kancelář ředitele)
 - IT quest podle původního nápadu: helpdesk s hlasovým automatem, IT ve sklepě se skenerem obličeje, dvě cesty dovnitř (fotka šéfa IT, nebo kouř z kartonu ve vyústění ventilační šachty) a několik způsobů opravy (ticket + kafe, Kájova „protislužba“, nahlášení na HR, nebo vyhazov)
 - konec hry: `onDayEnd` může vrátit `final: true` (např. vyhazov), pak se nenabízí další den a uložená hra se smaže
 - zvuk bez jediného souboru: všechno se syntetizuje přes Web Audio API (šum, oscilátory, filtry). Hlasitost a vypnutí zvuku jsou v nastavení. Zvuk se spustí po prvním kliknutí, dřív ho prohlížeč nepovolí.

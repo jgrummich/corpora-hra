@@ -29,7 +29,8 @@
  * room = místnost, kde výtah na daném patře zastaví.
  */
 const FLOORS = [
-  { label: '3', room: 'boss_ante', name: 'Vedení společnosti', desc: 'Ředitel Vrána a jeho asistentka. Koberec, golf, vize.' },
+  { label: '4', room: 'boss_ante', name: 'Vedení společnosti', desc: 'Ředitel Vrána a jeho asistentka. Koberec, golf, vize.' },
+  { label: '3', room: 'meet_hall', name: 'Zasedací patro', desc: 'Meetingová místnost. Porady út–čt v 9:00' },
   { label: '2', room: 'corridor', name: 'Marketing', desc: 'Open space, kuchyňka, automat na sladkosti' },
   { label: '1', room: 'hr', name: 'Personální oddělení', desc: 'HR, vstupní dotazníky, kávovar „POUZE PRO HR“' },
   { label: 'P', room: 'recepce', name: 'Přízemí – recepce', desc: 'Hlavní vchod, zadní dveře ke kuřárně' },
@@ -194,30 +195,17 @@ const HD_NODES = {
     do: (g) => { g.advance(25); g.mod('stress', 10); },
     next: 'hd_wait',
   },
-  hd_wait: { exitText: 'Zavěsit', text: 'Dvacet pět minut šumění, cvakání a vzdáleného zvuku mikrovlnky. Někde hluboko pod tebou se někdo směje. Pak to cvakne.', next: 'hd_op' },
-  hd_op: {
-    who: 'Operátor Pavel', exitText: 'Zavěsit',
-    text: 'IT helpdesk, Pavel, dobrý den. Co se stalo?',
-    choices: [{ text: 'Mám modrou obrazovku.', next: 'hd_op2' }],
-  },
-  hd_op2: {
-    who: 'Operátor Pavel', exitText: 'Zavěsit',
-    text: 'Mhm. Mhm. A zkoušel jste to vypnout a zapnout?',
-    choices: [
-      { text: 'Ano. Desetkrát.', next: 'hd_ticket' },
-      { text: 'Ne.', replyWho: 'Operátor Pavel', reply: 'Tak to zkuste a zavolejte znovu. Na shledanou. *cvak*', end: true },
-    ],
-  },
-  hd_ticket: {
-    who: 'Operátor Pavel', exitText: 'Zavěsit',
+  hd_wait: { exitText: 'Zavěsit', text: 'Dvacet pět minut šumění, cvakání a vzdáleného zvuku mikrovlnky. Někde hluboko pod tebou se někdo směje. Pak to cvakne.', next: 'hd_ring' },
+  hd_ring: { who: AUTO, exitText: 'Zavěsit', sfx: 'dial', text: 'Jste první v pořadí. Vytáčím pracovníka podpory. *tůůt… tůůt… tůůt…*', next: 'hd_noanswer' },
+  hd_noanswer: {
+    who: AUTO, exitText: 'Zavěsit',
     text: [
-      'Dobře. Založím vám ticket. Číslo 4711. Tickety řešíme v pořadí, v jakém přišly. Jste tři sta dvanáctý.',
-      'Odhadovaný termín vyřešení: příští kvartál. Můžu vám ještě s něčím nepomoct?',
+      'Pracovník podpory hovor nepřijímá. Pravděpodobná příčina: pracovní vytížení.',
+      'Váš požadavek byl automaticky zaevidován pod číslem 4711. Pořadí ve frontě: tři sta dvanáct. Odhadovaný termín vyřešení: příští kvartál.',
+      'Osobní návštěvy přijímá IT oddělení v suterénu. Nepřijímá. Děkujeme za trpělivost, kterou jste právě prokázal.',
     ],
     do: (g) => { g.set('helpdesk_done'); g.give('ticket'); g.toast('Získáno: Ticket č. 4711 🎫'); },
-    choices: [
-      { text: 'Nemůže se na to někdo přijít podívat?', replyWho: 'Operátor Pavel', reply: ['*smích* Přijít? Nahoru? Tam je denní světlo.', 'Jestli chcete, zastavte se osobně. Jsme v suterénu, výtahem na mínus jedna. Ale dovnitř vás stejně nepustíme. *cvak*'], end: true },
-    ],
+    choices: [{ text: 'Poslouchat, jestli to přece jen někdo nezvedne', once: true, reply: 'V pozadí je slyšet cinknutí pingpongového míčku a smích. Pak už jen tón.' }],
   },
 };
 
@@ -244,6 +232,137 @@ const flowerNodes = (via, back) => ({
   },
 });
 
+// ---------------------------------------------------------------------
+//  PRACOVNÍ DEN A PORADY
+//  Den v týdnu: 1 = pondělí. Porady: út briefing, st brainstorming,
+//  čt retrospektiva (9:00–10:00). V pátek paří vyšší management.
+// ---------------------------------------------------------------------
+const MEET_TYPES = { 2: 'briefing', 3: 'brainstorm', 4: 'retro' };
+const MEET_NAMES = { briefing: 'briefing', brainstorm: 'brainstorming', retro: 'retrospektiva' };
+const meetingToday = (g) => MEET_TYPES[g.dow] || null;
+const partyToday = (g) => g.dow === 5;
+
+/**
+ * Rozvrh pracovního dne NPC: příchod (první položka `day`), vlastní body dne,
+ * v den porady 8:54–10:00 místo v meetingovce (`meet`), v pátek případně
+ * večírek managementu (`party`), odchod domů v `leave`.
+ */
+function workday({ leave = 18, day, meet, party }) {
+  return (g) => {
+    let s = (typeof day === 'function' ? day(g) : day).map((e) => ({ ...e }));
+    const seat = meetingToday(g) ? meet : partyToday(g) ? party : null;
+    if (seat) {
+      const from = 8.9, to = partyToday(g) ? 10.5 : 10;
+      const sorted = s.slice().sort((a, b) => a.at - b.at);
+      const back = sorted.filter((e) => e.at <= to).pop() || sorted[0];
+      s = s.filter((e) => e.at < from || e.at > to);
+      s.push({ at: from, room: 'meeting', x: seat.x, y: seat.y }, { ...back, at: to });
+    }
+    s = s.filter((e) => e.at < leave);
+    s.push({ at: leave, room: 'home' });
+    return s.sort((a, b) => a.at - b.at);
+  };
+}
+
+/** Texty porad: [kdo, co říká]. Jedna replika každé 4 herní minuty; `null` = dotaz na hráče. */
+const MEETINGS = {
+  briefing: [
+    ['boss', 'Vítám vás na briefingu. Agenda: shrnutí, výhled a různé. Začneme různým.'],
+    ['vendula', 'Zapisuju: zahájeno v 9:00. Pan ředitel přišel včas. Ostatní také, ale to se nezapisuje.'],
+    ['boss', 'Minulý týden jsme udělali velký krok vpřed. Kterým směrem, ukáže až další kvartál.'],
+    ['ludmila', '*vzdychne si* Připomínám, že formulář B-12 stále čeká na schválení formuláře B-11.'],
+    ['boss', 'Výborně. Přesně ten typ proaktivity, který potřebujeme. Zapište to jako quick win.'],
+    ['kreativka', 'Klient chce logo víc kulaté. Už je to kruh. Navrhla jsem kouli.'],
+    ['boss', 'Koule! Třetí rozměr! To je škálovatelné myšlení.'],
+    null,
+    ['boss', 'Podívejme se na čísla. *ukáže na prázdný flipchart* Jak vidíte, křivka mluví za vše.'],
+    ['vendula', 'Zapisuju: křivka mluví za vše.'],
+    ['ludmila', 'Videokonference s IT se stále připojuje. Od března.'],
+    ['boss', 'IT je s námi duchem. Tomu se říká hybridní spolupráce.'],
+    ['kreativka', 'Můžeme si někdy říct, na jakém projektu vlastně děláme?'],
+    ['boss', 'Skvělá otázka. Vezmeme si ji offline.'],
+    ['boss', 'Shrnuji: synergie roste. Akční kroky rozešlu e-mailem. Zítra brainstorming.'],
+  ],
+  brainstorm: [
+    ['boss', 'Brainstorming! Žádný nápad není špatný. Kromě těch, které nejsou moje.'],
+    ['kreativka', 'Co kdybychom inovovali naši inovaci?'],
+    ['boss', 'Inovace inovace. To je inovace na druhou. Zapište to.'],
+    ['vendula', 'Zapisuju: inovace². S horním indexem.'],
+    ['ludmila', '*vzdychne si* Na inovace máme formulář I-3. Nikdo ho nikdy nevyplnil.'],
+    ['boss', 'Tak inovujme formulář! Kdo má lepicí papírky?'],
+    ['kreativka', 'Lepím na tabuli papírek „Lepit víc papírků“.'],
+    null,
+    ['boss', 'Co kdyby náš produkt byl… platforma?'],
+    ['ludmila', 'Jaký produkt?'],
+    ['boss', 'Přesně! To je ten disruptivní pohled zvenčí.'],
+    ['vendula', 'Zapisuju: produkt – doplnit později.'],
+    ['kreativka', 'Tabule je plná. Fotím ji. Tu fotku už nikdy nikdo neotevře.'],
+    ['boss', 'Fantastická energie. Cítíte to? To je synergie. Nebo klimatizace.'],
+    ['boss', 'Děkuji. Nápady vyhodnotíme na zítřejší retrospektivě. Tedy zapomeneme.'],
+  ],
+  retro: [
+    ['boss', 'Retrospektiva. Podíváme se na to, co se nepovedlo, a přejmenujeme to.'],
+    ['ludmila', 'Nepovedlo se dodat nic z toho, co jsme si slíbili v úterý.'],
+    ['boss', 'Tedy: získali jsme cenné learning experience. Zapište.'],
+    ['vendula', 'Zapisuju: learning experience, čtrnáct kusů.'],
+    ['kreativka', 'Tiskárna tiskne jen tehdy, když se nikdo nedívá.'],
+    ['boss', 'To je příležitost ke zlepšení našeho dívání.'],
+    ['ludmila', 'Videokonference s IT se nepřipojila ani dnes.'],
+    null,
+    ['boss', 'Co si z tohoto týdne odneseme? Já začnu: odnesu si uznání.'],
+    ['kreativka', 'Já si odnesu svůj hrnek. Někdo mi ho pořád bere.'],
+    ['ludmila', 'Já si odnesu zápis. Do šanonu. Kde zůstane navždy.'],
+    ['boss', 'Co budeme dělat jinak? Nic. Ale budeme tomu říkat agilně.'],
+    ['vendula', 'Zapisuju: agilně nic.'],
+    ['boss', 'Výborná retrospektiva. Navrhuji udělat retrospektivu této retrospektivy.'],
+    ['boss', 'Děkuji. Zítra má poradu vyšší management. Vás se netýká. Neposlouchejte za dveřmi.'],
+  ],
+};
+
+/** Vyhodnocení porady – volá se z onTick. */
+function meetingTick(g) {
+  const type = meetingToday(g);
+  if (!type || g.f('meet_done') === g.day) return;
+  const h = g.hour, inRoom = g.room === 'meeting';
+  // 9:00 – kdo tu byl dřív, dostane pochvalu
+  if (h >= 9 && g.f('meet_started') !== g.day) {
+    g.set('meet_started', g.day);
+    if (g.f('meet_state') === 'early' && inRoom) {
+      g.add('karma'); g.relAdd('boss', 1); g.set('meet_praised', g.day);
+      g.say('Vidím, že někdo tu byl dřív než já. To si zapamatuju. Minimálně do oběda.', 'boss');
+      g.toast('Na poradě jsi byl první. +1 karma');
+    }
+  }
+  // repliky nad hlavami (jedna za 4 herní minuty)
+  if (h >= 9 && h < 10) {
+    const i = Math.floor((h - 9) * 15), script = MEETINGS[type];
+    if (i !== g.f('meet_line') || g.f('meet_line_day') !== g.day) {
+      g.set('meet_line', i); g.set('meet_line_day', g.day);
+      const ln = script[i];
+      if (ln && !(i === 0 && g.f('meet_praised') === g.day)) g.say(ln[1], ln[0]); // pochvalu za včasný příchod nepřepisovat
+      else if (ln === null && inRoom && g.f('meet_asked') !== g.day) { g.set('meet_asked', g.day); g.dialog('meeting', 'boss', type); }
+    }
+  }
+  // 10:00 – konec; kdo nepřišel, dostane výtku
+  if (h >= 10) {
+    g.set('meet_done', g.day);
+    if (!g.f('meet_state')) {
+      const n = (g.f('meet_missed') || 0) + 1;
+      g.set('meet_missed', n);
+      g.add('karma', -1); g.relAdd('boss', -1, true);
+      if (n >= 3) {
+        g.toast('📞 Paní Zahořklá si tě předvolává na personální. Hned.');
+        g.set('fired'); g.set('fired_reason', 'meetings');
+        return g.endDay();
+      }
+      g.mail(n === 1
+        ? { from: 'Vendula Krásná (asistentka ředitele)', subj: 'Výtka: neúčast na poradě', body: `Dobrý den,\n\ndnes jste se nedostavil na poradu (${MEET_NAMES[type]}, 9:00, zasedací místnost, 3. patro).\nPan ředitel si toho všiml. Tedy všimla jsem si toho já a řekla jsem mu to.\n\nÚčast na poradách je povinná. Smysl porad povinný není.\n\nV. Krásná\nasistentka ředitele` }
+        : { from: 'Ludmila Zahořklá (HR)', subj: 'DRUHÁ neúčast na poradě', body: 'Zapsala jsem si to. Podruhé.\n\nPři třetí neúčasti si vás předvolám na personální oddělení. To nechcete. Naposledy jsem si někoho předvolala v roce 2019. Byl to stážista č. 7.\n\nL. Zahořklá' });
+      g.toast(`Porada skončila bez tebe. −1 karma (${n}. neúčast)`);
+    }
+  }
+}
+
 const GAME_DATA = {
   title: 'CORPORA',
   subtitle: 'Kancelářská adventura o přežití prvního pracovního dne',
@@ -253,8 +372,18 @@ const GAME_DATA = {
   liftMusic: 'Z reproduktoru hraje panflétna verze „Eye of the Tiger“.',
   liftAllButtons: 'Výtah se urazil a pět vteřin nic nedělá. Pak to přejde. Jako šéfovi.',
   liftSameFloor: 'Tady už jsi. Výtah to ví. A trochu se ti směje.',
-  dayStart: 8, // 8:00
-  dayEnd: 17,  // 17:00
+  dayStart: 7,       // od kdy se počítá čas (nejdřívější příchod – ranní ptáče)
+  firstDayStart: 8,  // první den nastupuje hráč v 8:00
+  /** V kolik hráč přijde do práce (od druhého dne podle perku). Sova občas zaspí. */
+  startHour: (g) => {
+    if (g.perk('ranni')) return 7;
+    if (g.perk('sova') && Math.random() < 0.45) { g.set('overslept', g.day); return 9.5; }
+    return 8;
+  },
+  /** V kolik hráči končí pracovní den: sova zůstává přesčas do 20:00. */
+  dayEnd: (g) => (g.perk('sova') ? 20 : 18),
+  exitDoor: 'main_door', // kudy NPC přicházejí a odcházejí
+  skipWeekends: true,    // po pátku následuje pondělí
 
   player: {
     name: 'José Ernando', // výchozí jméno – hráč si ho zadá při nové hře
@@ -338,7 +467,7 @@ const GAME_DATA = {
         { type: 'portrait', x: 1270, y: 270, label: 'STÁŽISTA Č. 7', skin: '#f5d0b5', hair: '#c9a36b', shirt: '#7fa7c9', name: 'Portrét: Stážista č. 7', look: 'Stážista č. 7, září 2019. V říjnu 2019 sešel do sklepa pro toner. Od té doby ho nikdo neviděl.' },
         { id: 'door_kurarna', type: 'door', x: 1420, y: 300, name: 'Zadní dveře (kuřárna)', sign: 'ZA BUDOVU', to: 'kurarna', verb: 'Jít', color: '#7f8790' },
         { type: 'plant', x: 540, y: 365, name: 'Kytka', look: 'Kytka s cedulkou „Zalévá jen Dana“.' },
-        { type: 'reception', x: 1010, y: 485, logo: 'CORPORA a.s.', name: 'Recepce', look: 'Recepce. Zvoneček je přilepený, aby nikdo nezvonil.' },
+        { type: 'reception', x: 1010, y: 485, logo: 'CORPORA a.s.', name: 'Recepce', pc: 'dana', look: 'Recepce. Zvoneček je přilepený, aby nikdo nezvonil.' },
         { type: 'bench', x: 400, y: 620, name: 'Lavička', look: 'Lavička pro návštěvy. Naposledy tu někdo seděl v roce 2019.' },
         { type: 'plant', x: 1550, y: 660, big: true },
       ],
@@ -403,6 +532,7 @@ const GAME_DATA = {
             if (!g.f('choco_taken')) { g.set('choco_taken'); g.give('chocolate'); g.toast('Získáno: Čokoláda z HR 🍫'); return g.say('V šuplíku je čokoláda a lísteček „Nesahat. Vím, kdo jsi.“ … Vzal jsem ji. Nebo zachránil?'); }
             g.say('V šuplíku zůstal jen lísteček. A výčitky.');
           } },
+        { id: 'ludmila_pc', type: 'hotspot', x: 560, y: 471, name: 'Počítač paní Zahořklé', verb: 'Použít', pc: 'ludmila', stand: { x: 560, y: 525 } },
         { type: 'chair', x: 870, y: 428 },
         { id: 'oldpc', type: 'desk', x: 870, y: 480, crt: true, screen: 'dos', name: 'Starý počítač', verb: 'Použít', dialog: 'oldpc' },
         { type: 'desk', x: 330, y: 610, screen: 'off', name: 'Prázdný stůl', look: 'Třetí stůl. Prý tu sedí „nový kolega“ už od roku 2021. Ještě nenastoupil.' },
@@ -464,14 +594,14 @@ const GAME_DATA = {
           g.say('Fíkus vypadá žíznivě. Barel s vodou je kousek odsud.');
         } },
         { type: 'chair', x: 400, y: 416 },
-        { id: 'mydesk', type: 'desk', x: 400, y: 470, name: 'Tvůj počítač', verb: 'Použít', papers: true, stand: { x: 400, y: 520 },
+        { id: 'mydesk', type: 'desk', x: 400, y: 470, name: 'Tvůj počítač', verb: 'Použít', papers: true, stand: { x: 400, y: 520 }, pc: 'player', pcIf: (g) => g.f('pc_fixed'),
           screen: (g) => (!g.f('pc_fixed') ? 'bsod' : g.f('report_written') ? 'report' : 'work'), dialog: 'pc' },
         { id: 'myphone', type: 'phone', x: 462, y: 471, name: 'Pevná linka', verb: 'Zvednout', dialog: 'phone', stand: { x: 470, y: 525 } },
         { type: 'bin', x: 520, y: 482, name: 'Koš', look: 'Koš plný papírových kelímků a zmačkaných motivačních e-mailů.' },
         { type: 'flipchart', x: 650, y: 372, name: 'Flipchart', lines: ['Q3 CÍLE:', '↑ synergie', '↑ engagement', '↓ náklady (na nás)'], chart: true,
           look: 'Flipchart z poslední porady. Graf ukazuje růst. Čeho, to nikdo neví.' },
         { type: 'chair', x: 920, y: 416, color: '#c0563f' },
-        { type: 'desk', x: 920, y: 470, name: 'Stůl Kreativky', screen: 'design', lamp: true, toy: true, mug: '#ff6f61',
+        { type: 'desk', x: 920, y: 470, name: 'Stůl Kreativky', verb: 'Počítač', pc: 'bara', screen: 'design', lamp: true, toy: true, mug: '#ff6f61',
           look: 'Na stole je 14 odstínů béžové na vzorníku. Prý se liší.' },
         { type: 'plant', x: 1080, y: 362, name: 'Kytka', look: 'Umělá kytka. Jediná věc v kanceláři, která neumře.' },
         { id: 'printer', type: 'printer', x: 1300, y: 382, name: 'Tiskárna',
@@ -485,7 +615,7 @@ const GAME_DATA = {
         { type: 'stool', x: 1310, y: 565, color: '#4a6fa5' }, { type: 'stool', x: 1430, y: 565, color: '#4a6fa5' },
         { type: 'table', x: 1370, y: 630, w: 240, name: 'Zasedací stolek', laptop: true, look: 'Stolek na „rychlé sync-upy“. Nejkratší proběhl za 2 hodiny.' },
         { type: 'chair', x: 1560, y: 428 },
-        { type: 'desk', x: 1560, y: 480, w: 250, monitors: 3, name: 'Stůl Ajťáka', screen: ['code', 'code', 'work'], mug: '#333',
+        { type: 'desk', x: 1560, y: 480, w: 250, monitors: 3, name: 'Stůl Ajťáka', verb: 'Počítač', pc: 'ondra_up', screen: ['code', 'code', 'work'], mug: '#333',
           look: 'Tři monitory, nikdo u nich. Cedulka: „NEPTEJ SE. Jsem ve sklepě. Tam se taky neptej.“' },
         { type: 'server', x: 1800, y: 380, name: 'Server', look: 'Server „PROD-01“. Je přilepený izolepou. Neodlepovat.' },
         { type: 'chair', x: 2040, y: 428, color: '#555c66' },
@@ -525,7 +655,7 @@ const GAME_DATA = {
     },
 
     boss: {
-      name: 'Kancelář ředitele · 3. patro – vedení',
+      name: 'Kancelář ředitele · 4. patro – vedení',
       width: 1280,
       ambience: ['hvac', 'putt'],
       wall: { color: '#e8dcc8', trim: '#c9b48f', wainscot: '#7a5236' },
@@ -535,7 +665,7 @@ const GAME_DATA = {
         { type: 'window', x: 520, y: 235, blinds: true },
         { type: 'window', x: 790, y: 235, blinds: true },
         { type: 'frame', x: 1030, y: 220, name: 'Fotka', look: 'Ředitel s golfovou holí a podpisem „Já“.' },
-        { type: 'bigdesk', x: 640, y: 500, name: 'Ředitelský stůl', plate: 'ING. VRÁNA', look: 'Stůl z mahagonu. Na něm jediný papír: „Strategie: ???“.' },
+        { type: 'bigdesk', x: 640, y: 500, name: 'Ředitelský stůl', verb: 'Počítač', pc: 'boss', plate: 'ING. VRÁNA', look: 'Stůl z mahagonu. Na něm jediný papír: „Strategie: ???“.' },
         { type: 'bookshelf', x: 1150, y: 334, color: '#5b3a24', name: 'Knihovna', look: 'Knihy jsou jen hřbety nalepené na desce. Jako celá firma.' },
         { type: 'plant', x: 1200, y: 660, big: true },
         { type: 'sofa', x: 1050, y: 655, w: 190, color: '#3b2a1f', name: 'Kožená pohovka', look: 'Kožená pohovka. Sem se sedá na „zpětnou vazbu“.' },
@@ -546,7 +676,7 @@ const GAME_DATA = {
     // ===================== 3. PATRO – VEDENÍ =====================
     // Předsíň ředitele: výtah (vlevo) | stůl asistentky | kancelář ředitele (vpravo)
     boss_ante: {
-      name: 'Předsíň ředitele · 3. patro – vedení',
+      name: 'Předsíň ředitele · 4. patro – vedení',
       width: 1280,
       ambience: ['lobby', 'hvac'],
       wall: { color: '#efe4ec', trim: '#cdb9c8' },
@@ -565,6 +695,8 @@ const GAME_DATA = {
             if (!g.f('key_found')) { g.set('key_found'); g.give('locker_key'); g.toast('Získáno: Klíček od skříňky 🔑'); return g.say('V šuplíku: lak na nehty, 14 propisek s logem a klíček s přívěskem „SKŘÍŇKA – V.“.'); }
             g.say('Zásobník na poštu. Všechno je nadepsané „URGENTNÍ“. Proto už nic urgentní není.');
           } },
+        { id: 'vendula_pc', type: 'hotspot', x: 600, y: 471, name: 'Počítač asistentky', verb: 'Použít', pc: 'vendula', stand: { x: 600, y: 530 } },
+        { type: 'shoes', x: 975, y: 372, name: 'Boty a kabelky', look: 'Čtyři páry lodiček a dvě kabelky vyrovnané u skříňky. Tahle skříňka má jednoznačnou majitelku.' },
         { id: 'vendula_locker', type: 'locker', x: 880, y: 360, name: 'Skříňka asistentky', verb: 'Otevřít', label: 'V.',
           onUse: (g) => {
             if (g.npcRoom('vendula') === 'boss_ante') return g.say('Ani na to nemysli. Dívá se. Vždycky se dívá.');
@@ -573,11 +705,65 @@ const GAME_DATA = {
             if (!g.f('bra_offer')) return g.say('Mám klíček. Nemám důvod. Zatím.');
             g.take('locker_key'); g.give('bra'); g.set('locker_robbed'); g.set('bra_from', 'locker'); g.add('karma', -2); g.mod('stress', 15);
             g.toast('Získáno: Podprsenka 👙 (−2 karma)');
-            g.say('Náhradní halenka, deodorant, plyšový jednorožec a… ano. Cítíš se jako zločinec. Protože jsi.');
+            g.say('Na ramínkách visí oblečky, které firemní dress code nezná, plyšový jednorožec a… ano. Cítíš se jako zločinec. Protože jsi.');
           } },
         { type: 'chair', x: 260, y: 560, color: '#6d4c41' }, { type: 'chair', x: 360, y: 560, color: '#6d4c41' },
         { type: 'table', x: 310, y: 640, w: 150, name: 'Křesla pro čekající', look: 'Na stolku časopisy „Golf Revue“ z roku 2016. Jiné tu nikdy nebyly.' },
         { type: 'plant', x: 1220, y: 660, big: true },
+      ],
+    },
+
+    // ===================== 3. PATRO – ZASEDACÍ =====================
+    // Chodba: výtah (vlevo) | prosklená stěna meetingovky | skleněné dveře (vpravo)
+    // Na patro později přibudou další místnosti.
+    meet_hall: {
+      name: 'Chodba · 3. patro – zasedací',
+      width: 1600,
+      ambience: ['hvac'],
+      wall: { color: '#e2e6ea', trim: '#c2c9d1' },
+      floor: { type: 'carpet', color: '#6a7480', color2: '#636d79' },
+      objects: [
+        lift('meet_hall', 200),
+        { id: 'glass', type: 'glasswall', x: 760, y: 300, shows: 'meeting', label: 'ZASEDACÍ MÍSTNOST', party: (g) => partyToday(g) && g.hour >= 8.9 && g.hour < 10.5,
+          name: 'Prosklená stěna', verb: 'Dívat se', look: (g) => {
+            const n = g.npcsIn('meeting').length;
+            if (partyToday(g) && n) return 'Porada vyššího managementu. Finanční ředitelka tančí na stole, obchodní ředitel pije přímo z lahve a ředitel Vrána diriguje golfovou holí. Tomu se říká „strategická komunikace“.';
+            if (n) return 'Za sklem probíhá porada. Všichni kývají. Nikdo neposlouchá. Na flipchartu roste křivka.';
+            return 'Prázdná zasedačka. Na flipchartu zůstal graf, který roste. Videokonference se pořád připojuje.';
+          } },
+        { id: 'door_m_room', type: 'door', x: 1200, y: 300, name: 'Zasedací místnost', sign: 'MEETING', to: 'meeting', verb: 'Jít', color: '#8fb3c9', glass: true,
+          locked: (g) => (partyToday(g) && g.hour >= 8.5 && g.hour < 10.5 ? 'Zamčeno. Cedulka: „PORADA VYŠŠÍHO MANAGEMENTU – NERUŠIT, STRATEGIZUJEME“. Zevnitř duní hudba a někdo křičí „SYNERGIE!“.' : false) },
+        { type: 'clock', x: 1380, y: 150 },
+        { type: 'noticeboard', x: 1460, y: 245, name: 'Rozvrh porad', look: (g) => `Rozvrh: ÚT briefing · ST brainstorming · ČT retrospektiva · PÁ porada vyššího managementu (jen pro zvané). Vždy v 9:00. Dnes je ${g.dayName.toLowerCase()}.` },
+        { type: 'bench', x: 520, y: 600, name: 'Lavička', look: 'Lavička pro ty, kdo přišli pozdě a bojí se vejít.' },
+        { type: 'plant', x: 1550, y: 660, big: true },
+      ],
+    },
+
+    meeting: {
+      name: 'Zasedací místnost · 3. patro',
+      width: 1280,
+      ambience: ['hvac'],
+      wall: { color: '#dfe6ee', trim: '#bcc7d3' },
+      floor: { type: 'carpet', color: '#55606e', color2: '#4f5a67' },
+      objects: [
+        { id: 'door_r_hall', type: 'door', x: 160, y: 300, name: 'Chodba', sign: 'CHODBA', to: 'meet_hall', verb: 'Jít', color: '#8fb3c9', glass: true },
+        { type: 'projector', x: 520, y: 290, name: 'Projektor', lines: (g) => {
+          const t = meetingToday(g);
+          if (t === 'briefing') return ['BRIEFING', 'Shrnutí', 'Výhled', 'Různé', 'Shrnutí různého'];
+          if (t === 'brainstorm') return ['BRAINSTORMING', 'Inovace', 'Inovace inovace', 'Synergie', '???'];
+          if (t === 'retro') return ['RETROSPEKTIVA', 'Co se povedlo: –', 'Learning experience: 14×', 'Akční kroky: agilně nic'];
+          return ['VIZE 2030', 'Být lídrem', 'v něčem', '(doplnit)'];
+        }, look: 'Projektor. Lampa má odsvíceno 9 000 hodin, z toho 8 990 na slajdu „Agenda“.' },
+        { type: 'videoconf', x: 880, y: 250, label: 'IT (suterén) – připojování…', name: 'Videokonference', look: 'Videokonference s IT. Připojuje se od března. Na obrazovce zamrzlý Ondra uprostřed zívnutí. Funguje jen tehdy, když ji nikdo nepotřebuje.' },
+        { type: 'flipchart', x: 1080, y: 372, name: 'Flipchart', lines: ['POKROK:', '↑ roste', '↑ pořád', '(čeho?)'], chart: true, look: 'Graf, který roste. Osa X: čas. Osa Y: nepopsaná. Všichni jsou s ním spokojení.' },
+        { type: 'cooler', x: 1200, y: 350, name: 'Barel s vodou', onUse: (g) => {
+          if (g.has('water')) return g.say('Kelímek už mám. Na poradě se voda nepije. Na poradě se voda drží.');
+          g.give('water'); g.say('Bublá to. Jediný zvuk na poradě, který dává smysl.');
+        } },
+        { type: 'chair', x: 470, y: 470, color: '#3b4a5a' }, { type: 'chair', x: 640, y: 470, color: '#3b4a5a' }, { type: 'chair', x: 810, y: 470, color: '#3b4a5a' },
+        { type: 'table', x: 640, y: 560, w: 460, laptop: true, name: 'Zasedací stůl', look: 'Stůl pro dvanáct lidí. Sedí tu čtyři a mluví jeden.' },
+        { type: 'plant', x: 60, y: 660, big: true },
       ],
     },
 
@@ -593,6 +779,8 @@ const GAME_DATA = {
       floor: { type: 'tiles', color: '#6f7377', color2: '#676b6f' },
       objects: [
         lift('it_hall', 170),
+        { type: 'cobweb', x: 60, y: 108, name: 'Pavučina', look: 'Pavučina přes půl rohu. Pavouk tu pracuje déle než většina IT. A víc.' },
+        { type: 'cobweb', x: 1560, y: 108 },
         { id: 'door_h_uklid', type: 'door', x: 440, y: 300, name: 'Úklidová komora', sign: 'ÚKLID', to: 'uklid', verb: 'Jít', color: '#4a7a5a' },
         { type: 'pipes', x: 760, y: 290, name: 'Trubky', look: 'Trubky. Jedna kape. Pod ní stojí kelímek s cedulkou „NEVYLÉVAT – MĚŘENÍ“.' },
         { type: 'camera', x: 690, y: 110, pir: true, name: 'Kamera s čidlem', look: 'Kamera a PIR čidlo. Čidlo pípne pokaždé, když se pohneš. A někdy i když ne.' },
@@ -612,7 +800,7 @@ const GAME_DATA = {
 
     it_office: {
       name: 'IT oddělení · suterén',
-      width: 1600,
+      width: 1900,
       ambience: ['servers', 'vent'],
       dim: 0.14,
       wall: { color: '#3c4450', trim: '#2b313a' },
@@ -626,16 +814,20 @@ const GAME_DATA = {
         { type: 'poster', x: 1240, y: 228, w: 112, lines: ['STAR WARS', 'May the uptime', 'be with you'], color: '#000000', accent: '#f2c14e', name: 'Plakát Star Wars', look: 'Plakát Star Wars s podpisem „Kája, 1999, fronta na premiéru“. Je to nejcennější věc v budově. Pojištěný je líp než servery.' },
         { type: 'sign', x: 1460, y: 150, w: 200, text: 'SERVEROVNA', color: '#2c3e50', name: 'Cedule', look: '„SERVEROVNA – VSTUP JEN PRO OPRÁVNĚNÉ“. Oprávnění jsou všichni, kdo mají žízeň.' },
         { type: 'chair', x: 420, y: 416, color: '#222' },
-        { type: 'desk', x: 420, y: 470, w: 250, monitors: 3, screen: ['code', 'code', 'work'], mug: '#333', papers: true, name: 'Stůl Ondry', look: 'Tři monitory. Na jednom běží kód, na druhém kód a na třetím stream o kódu. Pod stolem čtyři prázdné hrnky a jedna ponožka.' },
+        { type: 'desk', x: 420, y: 470, w: 250, monitors: 3, screen: ['code', 'code', 'work'], mug: '#333', papers: true, name: 'Stůl Ondry', verb: 'Počítač', pc: 'ondra', look: 'Tři monitory. Na jednom běží kód, na druhém kód a na třetím stream o kódu. Pod stolem čtyři prázdné hrnky a jedna ponožka.' },
         { type: 'chair', x: 760, y: 416, color: '#7a1f1f' },
-        { type: 'desk', x: 760, y: 470, monitors: 2, screen: ['solitaire', 'code'], toy: true, papers: true, name: 'Stůl Káji', look: 'Figurky z Pána prstenů, tři energiťáky a vitrínka s trofejemi: rozlitá klávesnice, myš z roku 1998 a jedno prázdné místo.' },
+        { type: 'desk', x: 760, y: 470, monitors: 2, screen: ['solitaire', 'code'], toy: true, papers: true, name: 'Stůl Káji', verb: 'Počítač', pc: 'kaja', look: 'Figurky z Pána prstenů, tři energiťáky a vitrínka s trofejemi: rozlitá klávesnice, myš z roku 1998 a jedno prázdné místo.' },
         { type: 'chair', x: 1100, y: 466, color: '#1f3a5f' },
-        { type: 'desk', x: 1100, y: 520, screen: 'code', mug: '#3ddc84', name: 'Stůl Mirka', look: 'Monitor s chatem s AI. Poslední zpráva: „Napiš mi odpověď pro uživatele, ať to vypadá, že jsem se snažil.“' },
+        { type: 'desk', x: 1100, y: 520, screen: 'code', mug: '#3ddc84', name: 'Stůl Mirka', verb: 'Počítač', pc: 'mirek', look: 'Monitor s chatem s AI. Poslední zpráva: „Napiš mi odpověď pro uživatele, ať to vypadá, že jsem se snažil.“' },
         { type: 'server', x: 1330, y: 380, name: 'Server', look: 'Server „PROD-02“. PROD-01 je nahoře, přilepený izolepou. Tenhle je přilepený lepší izolepou.' },
         { type: 'server', x: 1420, y: 380, name: 'AI server', look: 'Cedulka „AI – NEVYPÍNAT. Dělá za nás 80 % práce. Zbylých 20 % taky.“' },
         { type: 'server', x: 1510, y: 380 },
         { type: 'crate', x: 1380, y: 480, w: 80, bottles: true, label: 'PIVO', name: 'Basa piva', look: 'Basa piva v serverovně. Na faktuře stojí „chlazení serverů“. Servery se chladí pivem, pivo se chladí servery. Uzavřený ekosystém.' },
         { type: 'crate', x: 1490, y: 480, w: 80, bottles: true, label: 'PIVO', name: 'Další basa piva', look: 'Druhá basa. Prázdná. Na boku fixou: „Incident 14. 2. – vyřešeno“.' },
+        { type: 'miner', x: 1660, y: 380, name: 'Těžební rig', look: 'Dvacet grafických karet ve dvou řadách. Těží bitcoiny za firemní elektřinu. Na faktuře je to vedeno jako „vytápění suterénu“.' },
+        { type: 'growbox', x: 1810, y: 380, name: 'Skříň s fialovým světlem', look: 'Ze skříně prosvítá fialové světlo. Cedulka: „BAZALKA“. Bazalka takhle nevoní. Ani takhle neroste.' },
+        { type: 'junk', x: 1710, y: 660, name: 'Stará technika', look: 'Hřbitov techniky: CRT monitory, klávesnice bez kláves a počítač s nálepkou „Stážista č. 7 – nevyhazovat“.' },
+        { type: 'junk', x: 620, y: 700, block: false },
         { type: 'sofa', x: 280, y: 650, color: '#3a3f47', name: 'Gauč', look: 'Gauč s otiskem ajťáka, dvěma polštáři a jednou ponožkou. Druhá je pod Ondrovým stolem. Tady se „monitoruje“.' },
         { id: 'pingpong', type: 'pingpong', x: 760, y: 640, name: 'Pingpongový stůl', verb: 'Zahrát si', onUse: (g) => {
           if (g.f('it_hostile')) return g.say('Kája přikryje pálky rukou: „Udavači nehrajou.“');
@@ -693,35 +885,47 @@ const GAME_DATA = {
   //  talkFrom: { dx, dy } – kam se hráč postaví, když s NPC mluví.
   // ---------------------------------------------------------------
   npcs: {
+    // Zhruba třetina lidí chodí už v 7:00 (Dana, Ludmila, Novák, Božena), ostatní v 8:00.
+    // Většina odchází v 18:00. Rozvrh skládá funkce workday() – viz nahoře.
     ludmila: {
       name: 'Ludmila Zahořklá', role: 'HR recruiter', dialog: 'ludmila',
       look: { skin: '#efc3a4', hair: '#9b8a7a', hairStyle: 'bun', glasses: '#444', shirt: '#8a6f9e', skirt: '#4a4a5a', legs: '#3b3b45', shoes: '#3b2a1f' },
       speed: 110,
-      schedule: [
-        { at: 8, room: 'hr', x: 680, y: 470 },
-        { at: 12, room: 'kitchen', x: 780, y: 500 },
-        { at: 13, room: 'hr', x: 680, y: 470 },
-      ],
+      schedule: workday({
+        day: [{ at: 7, room: 'hr', x: 680, y: 470 }, { at: 12, room: 'kitchen', x: 780, y: 500 }, { at: 13, room: 'hr', x: 680, y: 470 }],
+        meet: { x: 560, y: 440 },
+      }),
     },
     ajtak: {
       name: 'Ajťák Ondra', role: 'IT podpora', dialog: 'ajtak',
       look: { skin: '#f0c8a0', hair: '#5a3b22', hairStyle: 'curly', beard: '#5a3b22', shirt: '#2d2d2d', pants: '#3b4a6b', glasses: true, headphones: '#d63031', shoes: '#eeeeee' },
-      // sedí ve sklepě, na oběd chodí v 11:59 (nejlepší místo u mikrovlnky)
-      schedule: [
-        { at: 8, room: 'it_office', x: 580, y: 500 },
-        { at: 11.98, room: 'kitchen', x: 520, y: 560 },
-        { at: 12.75, room: 'it_office', x: 580, y: 500 },
-      ],
+      // sedí ve sklepě, na oběd chodí v 11:59 (nejlepší místo u mikrovlnky), zůstává do noci (deploy)
+      schedule: workday({
+        leave: 20,
+        day: [{ at: 8, room: 'it_office', x: 580, y: 500 }, { at: 11.98, room: 'kitchen', x: 520, y: 560 }, { at: 12.75, room: 'it_office', x: 580, y: 500 }],
+      }),
     },
     kaja: {
       name: 'Ajťák Kája', role: 'IT podpora, 2. linie', dialog: 'kaja',
       look: { skin: '#f1c9a8', hair: '#1f1f1f', hairStyle: 'ponytail', beard: '#1f1f1f', shirt: '#4b2a6b', pants: '#2b2b35', glasses: '#111', shoes: '#222', belly: true },
-      room: 'it_office', x: 920, y: 500,
+      schedule: workday({ day: [{ at: 8, room: 'it_office', x: 920, y: 500 }] }),
     },
     mirek: {
       name: 'Ajťák Mirek', role: 'IT podpora, operátor AI', dialog: 'mirek',
       look: { skin: '#e9bf9c', hair: '#c9a36b', hairStyle: 'spiky', shirt: '#1e824c', pants: '#3b4a6b', headphones: '#222', shoes: '#eeeeee' },
-      room: 'it_office', x: 1240, y: 560, facing: -1,
+      facing: -1,
+      schedule: workday({ day: [{ at: 8, room: 'it_office', x: 1240, y: 560 }] }),
+    },
+    sam: {
+      name: 'Ajťák Sam', role: 'IT podpora, „infrastruktura“', dialog: 'sam',
+      look: { skin: '#c99772', hair: '#111', hairStyle: 'short', shirt: '#f39c12', pants: '#222', cap: '#111', shoes: '#eee' },
+      schedule: workday({ day: [{ at: 8, room: 'it_office', x: 1640, y: 480 }] }),
+    },
+    vitek: {
+      name: 'Ajťák Vítek', role: 'IT podpora, „botanika“', dialog: 'vitek',
+      look: { skin: '#f0d0b0', hair: '#7a5a2a', hairStyle: 'long', beard: '#7a5a2a', shirt: '#3d7a3d', pants: '#5a4a3a', shoes: '#6b4a2a' },
+      facing: -1,
+      schedule: workday({ day: [{ at: 8, room: 'it_office', x: 1800, y: 560 }] }),
     },
     vendula: {
       name: 'Asistentka Vendula', role: 'Asistentka ředitele', dialog: 'vendula',
@@ -729,68 +933,211 @@ const GAME_DATA = {
       speed: 130,
       talkFrom: { dx: 0, dy: 112 },
       // když jí někdo objedná květiny, jde si pro ně na půl hodiny na recepci
-      schedule: (g) => {
-        const s = [
-          { at: 8, room: 'boss_ante', x: 600, y: 418 },
-          { at: 12, room: 'kitchen', x: 1000, y: 520 },
-          { at: 13, room: 'boss_ante', x: 600, y: 418 },
-        ];
-        const f = g.f('flowers_at');
-        if (f) s.push({ at: f, room: 'recepce', x: 820, y: 580 }, { at: f + 0.5, room: 'boss_ante', x: 600, y: 418 });
-        return s.sort((a, b) => a.at - b.at);
-      },
+      schedule: workday({
+        day: (g) => {
+          const s = [{ at: 8, room: 'boss_ante', x: 600, y: 418 }, { at: 12, room: 'kitchen', x: 1000, y: 520 }, { at: 13, room: 'boss_ante', x: 600, y: 418 }];
+          const f = g.f('flowers_at');
+          if (f) s.push({ at: f, room: 'recepce', x: 820, y: 580 }, { at: f + 0.5, room: 'boss_ante', x: 600, y: 418 });
+          return s;
+        },
+        meet: { x: 420, y: 560 },
+        party: { x: 500, y: 520 },
+      }),
     },
     bozena: {
       name: 'Uklízečka Božena', role: 'Úklid', dialog: 'bozena',
       look: { skin: '#e2b08c', hair: '#b8b0a8', hairStyle: 'curly', shirt: '#e8e0d0', overalls: '#4a7a5a', pants: '#4a7a5a', belly: true, shoes: '#3b3b3b' },
       speed: 100,
-      schedule: [
-        { at: 8, room: 'uklid', x: 580, y: 530 },
-        { at: 10, room: 'corridor', x: 1500, y: 570 },
-        { at: 11.5, room: 'uklid', x: 580, y: 530 },
-        { at: 13, room: 'recepce', x: 640, y: 580 },
-        { at: 14.5, room: 'uklid', x: 580, y: 530 },
-        { at: 16, room: 'it_hall', x: 640, y: 520 },
-      ],
+      schedule: workday({
+        leave: 19,
+        day: [
+          { at: 7, room: 'uklid', x: 580, y: 530 },
+          { at: 10, room: 'corridor', x: 1500, y: 570 },
+          { at: 11.5, room: 'uklid', x: 580, y: 530 },
+          { at: 13, room: 'recepce', x: 640, y: 580 },
+          { at: 14.5, room: 'uklid', x: 580, y: 530 },
+          { at: 16, room: 'it_hall', x: 640, y: 520 },
+          { at: 18, room: 'office', x: 1700, y: 600 },
+        ],
+      }),
     },
     kreativka: {
       name: 'Kreativka Bára', role: 'Grafická designérka', dialog: 'kreativka',
       look: { skin: '#f2c9a5', hair: '#b5306b', hairStyle: 'bun', shirt: '#f4b400', skirt: '#3c3c64', legs: '#2b2b3d', glasses: '#b5306b', shoes: '#7a2848' },
-      schedule: [
-        { at: 8, room: 'office', x: 1030, y: 480 },
-        { at: 9, room: 'office', x: 720, y: 430 },
-        { at: 10, room: 'office', x: 1030, y: 480 },
-        { at: 12, room: 'kitchen', x: 660, y: 520 },
-        { at: 13, room: 'office', x: 1030, y: 480 },
-        { at: 14.5, room: 'office', x: 2250, y: 560 },
-        { at: 15.5, room: 'kitchen', x: 860, y: 450 },
-        { at: 16, room: 'office', x: 1030, y: 480 },
-      ],
+      schedule: workday({
+        day: [
+          { at: 8, room: 'office', x: 1030, y: 480 },
+          { at: 9, room: 'office', x: 720, y: 430 },
+          { at: 10, room: 'office', x: 1030, y: 480 },
+          { at: 12, room: 'kitchen', x: 660, y: 520 },
+          { at: 13, room: 'office', x: 1030, y: 480 },
+          { at: 14.5, room: 'office', x: 2250, y: 560 },
+          { at: 15.5, room: 'kitchen', x: 860, y: 450 },
+          { at: 16, room: 'office', x: 1030, y: 480 },
+        ],
+        meet: { x: 760, y: 440 },
+      }),
     },
     udrzbar: {
       name: 'Údržbář Novák', role: 'Správa budovy', dialog: 'udrzbar',
       look: { skin: '#d9a07a', hair: '#8a8a8a', hairStyle: 'bald', mustache: '#6b6b6b', shirt: '#c9c9c9', overalls: '#2f5d8a', pants: '#2f5d8a', cap: '#2f5d8a', shoes: '#3b2a1f' },
       speed: 120,
       // každou celou hodinu jde na čtvrt hodiny kouřit za budovu, mezitím obchází budovu
-      schedule: (() => {
-        const rounds = [['corridor', 860, 400], ['kitchen', 420, 470], ['office', 1220, 470], ['hr', 1000, 600], ['corridor', 540, 560], ['recepce', 1300, 600]];
-        const out = [{ at: 8, room: 'corridor', x: 860, y: 400 }];
-        for (let h = 9; h <= 16; h++) {
-          const [room, x, y] = rounds[h % rounds.length];
-          out.push({ at: h, room: 'kurarna', x: 640, y: 470 }, { at: h + 0.25, room, x, y });
-        }
-        return out;
-      })(),
+      schedule: workday({
+        day: (() => {
+          const rounds = [['corridor', 860, 400], ['kitchen', 420, 470], ['office', 1220, 470], ['hr', 1000, 600], ['corridor', 540, 560], ['recepce', 1300, 600]];
+          const out = [{ at: 7, room: 'corridor', x: 860, y: 400 }];
+          for (let h = 8; h <= 17; h++) {
+            const [room, x, y] = rounds[h % rounds.length];
+            out.push({ at: h, room: 'kurarna', x: 640, y: 470 }, { at: h + 0.25, room, x, y });
+          }
+          return out;
+        })(),
+      }),
     },
     dana: {
       name: 'Recepční Dana', role: 'Recepční', dialog: 'dana',
       look: { skin: '#f5d0b5', hair: '#e0c068', hairStyle: 'long', shirt: '#7b4ea3', pants: '#2e2e3a', lanyard: '#e67e22', shoes: '#222' },
-      room: 'recepce', x: 1010, y: 418, facing: -1, talkFrom: { dx: 0, dy: 112 }, // mluví se s ní před pultem
+      facing: -1, talkFrom: { dx: 0, dy: 112 }, // mluví se s ní před pultem
+      schedule: workday({ day: [{ at: 7, room: 'recepce', x: 1010, y: 418 }] }),
     },
     boss: {
       name: 'Ředitel Vrána', role: 'Ředitel', dialog: 'boss',
       look: { skin: '#eab896', hair: '#9a9a9a', hairStyle: 'receding', shirt: '#ffffff', jacket: '#1d1d22', pants: '#1d1d22', tie: '#d4af37', belly: true, shoes: '#000', club: true },
-      room: 'boss', x: 330, y: 600, // hraje minigolf na koberci (look.club)
+      // hraje minigolf na koberci (look.club); v dny porad je vede, v pátek paří s vedením
+      schedule: workday({
+        day: [{ at: 8, room: 'boss', x: 330, y: 600 }],
+        meet: { x: 300, y: 470 },
+        party: { x: 640, y: 520 },
+      }),
+    },
+    // vyšší management – v budově jen v pátek na „poradě“
+    radek: {
+      name: 'Radek Šváb', role: 'Vedoucí IT', dialog: 'manager',
+      look: { skin: '#f0c8a0', hair: '#3b2a1f', hairStyle: 'short', shirt: '#2d2d2d', pants: '#222', glasses: true, shoes: '#111' },
+      schedule: (g) => (partyToday(g) ? [{ at: 8.9, room: 'meeting', x: 800, y: 520 }, { at: 10.5, room: 'home' }] : []),
+    },
+    sykorova: {
+      name: 'Ing. Sýkorová', role: 'Finanční ředitelka', dialog: 'manager',
+      look: { skin: '#f3cfb6', hair: '#c9a36b', hairStyle: 'bun', shirt: '#ffffff', jacket: '#2c3e50', skirt: '#2c3e50', legs: '#2b2b33', shoes: '#111' },
+      schedule: (g) => (partyToday(g) ? [{ at: 8.9, room: 'meeting', x: 940, y: 480 }, { at: 10.5, room: 'home' }] : []),
+    },
+    holub: {
+      name: 'Mgr. Holub', role: 'Obchodní ředitel', dialog: 'manager',
+      look: { skin: '#e0b090', hair: '#555', hairStyle: 'bald', shirt: '#ffffff', jacket: '#5b3a24', pants: '#3b2a1f', tie: '#c0392b', belly: true, shoes: '#111' },
+      schedule: (g) => (partyToday(g) ? [{ at: 8.9, room: 'meeting', x: 380, y: 520 }, { at: 10.5, room: 'home' }] : []),
+    },
+  },
+
+  // ---------------------------------------------------------------
+  //  POČÍTAČE
+  //  Objekt v místnosti na počítač odkazuje přes `pc: 'id'`.
+  //  owner    – NPC, kterému patří; je-li v místnosti, hráče k němu nepustí
+  //  password – unikátní heslo (jak ho zjistit, určují jednotlivé questy)
+  //  badge    – přihlášení zaměstnaneckou kartou (hráčův počítač)
+  //  inbox / sent – e-maily { from, to, subj, body, time }
+  //  files / trash – soubory { name, body, info }
+  //  icons    – další ikony na ploše { icon, label, dialog: ['idDialogu', 'uzel'], if }
+  //  compose  – volby v okně „Napsat e-mail“ (vždy se přidá „Nechci nyní psát…“)
+  //  Vše může být i funkce (g) => …
+  // ---------------------------------------------------------------
+  pcs: {
+    player: {
+      user: (g) => g.name, badge: true, motto: 'první den',
+      icons: [
+        { icon: '📝', label: 'Report Q3', dialog: ['pc', 'menu'] },
+        { icon: '🃏', label: 'Solitaire', dialog: ['pc', 'solitaire'] },
+        { icon: '💐', label: 'Kytka do 60 minut', if: (g) => !g.f('flowers_at'), dialog: ['pc', 'flowers'] },
+      ],
+      inbox: (g) => [
+        ...g.mails,
+        { from: 'Ludmila Zahořklá (HR)', subj: 'Vítejte (formálně)', time: 'Pondělí 7:58', body: 'Dobrý den,\n\nvítejte ve společnosti Corpora a.s. Tento e-mail je automatický. Radost z vašeho nástupu také.\n\nPřipomínám: porady se konají v úterý, ve středu a ve čtvrtek v 9:00 v zasedací místnosti ve 3. patře. Účast je povinná.\n\nL. Zahořklá' },
+        { from: 'Ing. Vrána', subj: 'FW: FW: RE: Vize 2030', time: 'Pondělí 7:40', body: 'Viz příloha.\n\n(Příloha nebyla nalezena.)\n\nOdesláno z mého golfového vozíku' },
+        { from: 'B. (marketing)', subj: 'RE: RE: FW: Kdo si vzal můj jogurt', time: 'Pátek 15:12', body: 'Byl jahodový. Byl podepsaný. Vím, kdo jsi.\n\nB.' },
+        { from: 'Školení Corpora', subj: 'Povinné školení o efektivitě (4 h)', time: 'Pátek 9:00', body: 'Školení o efektivním využívání času proběhne ve čtyřech hodinových blocích. Přestávky nejsou plánovány, aby se neztrácel čas.' },
+        { from: 'Teambuilding', subj: 'Paintball s vedením – závazná přihláška', time: 'Čtvrtek 16:44', body: 'Vedení bude mít pušky. Zaměstnanci budou mít vesty. Zábava zaručena jedné ze stran.' },
+      ],
+      sent: [],
+      files: (g) => [
+        { name: 'Uvítací balíček.pdf', info: '1 strana', body: 'Vítejte! Váš balíček obsahuje: tuto stránku.' },
+        ...(g.f('old_report') ? [{ name: 'REPORT_FINAL_FINAL2.doc', info: 'z archivu HR', body: 'Čtvrtletní report (loňský). Grafy rostou. Stačí přepsat rok.' }] : []),
+        ...(g.f('report_written') ? [{ name: 'Report_Q3.docx', info: '27 stran', body: 'Čtvrtletní report. Synergie ↑, engagement ↑, náklady ↓ (na nás). Všechno roste, i to, co klesá.' }] : []),
+      ],
+      trash: [{ name: 'Motivace.txt', info: 'smazáno dnes', body: '„Dnes bude skvělý den!“\n\n(soubor byl smazán v 8:05)' }],
+    },
+    ludmila: {
+      owner: 'ludmila', user: 'Ludmila Zahořklá', password: 'B-12cekaNaB-11', motto: 'pořádek musí být',
+      guard: '*odkašle si* Na můj počítač sahám jen já. A směrnice 14/2003.',
+      inbox: [
+        { from: 'Ing. Vrána', subj: 'Potřebuji nového člověka. Včera.', time: 'Pátek 17:02', body: 'Paní Zahořklá, seženete mi juniora do marketingu. Ať umí report.\n\nV.' },
+        { from: 'Vendula Krásná', subj: 'Stížnost č. 3 – IT a „sázky“', time: 'Čtvrtek 10:15', body: 'Kája z IT se mě zase ptal na velikost. Prý kvůli „evidenci“. Žádám o zápis.\n\nV. K.' },
+        { from: 'Květinářství Kytka do 60 minut', subj: 'Vaše výroční objednávka', time: 'Středa 8:00', body: 'Děkujeme za objednávku kytice „K 27 letům ve firmě“. Adresát: L. Zahořklá. Odesílatel: L. Zahořklá.' },
+      ],
+      sent: [{ to: 'Všichni', subj: 'Kdo si půjčil sešívačku z HR', time: 'Úterý 14:30', body: 'Vraťte ji. Vím, kdo jste.\n\nL. Z.' }],
+      files: [{ name: 'Formulář B-12.doc', info: 'čeká na B-11', body: 'Žádost o výměnu zářivek. Stav: čeká na schválení formuláře B-11.' }, { name: 'Formulář B-11.doc', info: 'čeká na B-12', body: 'Žádost o schválení žádosti. Stav: čeká na podání formuláře B-12.' }],
+      trash: [{ name: 'Výpověď (koncept).doc', info: 'smazáno 27×', body: 'Vážený pane řediteli,\n\ntímto…\n\n(nedopsáno, od roku 1999)' }],
+    },
+    bara: {
+      owner: 'kreativka', user: 'Bára (grafika)', password: 'mango#f4b400', motto: 'víc kulaté',
+      guard: 'Hej! Na ten monitor nesahej, mám tam rozdělaný kruh.',
+      inbox: [
+        { from: 'Klient', subj: 'RE: RE: RE: logo', time: 'Pondělí 7:30', body: 'Je to hezké, ale mohlo by to být víc kulaté? A zároveň hranatější. Děkuji.' },
+        { from: 'Ing. Vrána', subj: 'Barvy', time: 'Pátek 11:11', body: 'Modrá a oranžová. Všechno. Vždycky. I ta koule.' },
+      ],
+      sent: [{ to: 'Klient', subj: 'logo_final_v38_opravdu_final.png', time: 'Pátek 18:40', body: 'V příloze kruh. Je kulatější o 2 %.' }],
+      files: [{ name: 'kruh_v1.psd', info: '412 MB', body: 'Kruh.' }, { name: 'kruh_v38.psd', info: '412 MB', body: 'Kruh. Kulatější.' }, { name: 'Bohouš_zalévání.xls', info: 'deník fíkusu', body: 'Po: nikdo. Út: nikdo. St: já. Čt: nikdo. Pá: Bohouš to nevzdává.' }],
+      trash: [{ name: 'ctverec.psd', info: 'smazáno klientem', body: 'Čtverec. Klient chtěl kruh.' }],
+    },
+    ondra_up: {
+      user: 'Ondra (IT) – stanice v marketingu', password: 'NEPTEJSE', motto: 'neptej se',
+      inbox: [{ from: 'Monitoring', subj: 'PROD-01: izolepa povoluje', time: 'Pondělí 6:00', body: 'Varování: server PROD-01 se odlepuje. Doporučená akce: další izolepa.' }],
+      sent: [{ to: 'Všichni', subj: 'Jsem ve sklepě', time: 'březen', body: 'Stůl nahoře nepoužívám. Neptejte se. Dole se taky neptejte.' }],
+      files: [{ name: 'hesla_ostatnich.txt', info: 'prázdný', body: '(Tady nic není. Fakt. Jdi pryč.)' }],
+      trash: [],
+    },
+    ondra: {
+      owner: 'ajtak', user: 'Ondra (IT)', password: 'deployVpatek23:59', motto: 'deploy v pátek',
+      guard: 'Sáhni na tu klávesnici a přejmenuju ti účet na „Sešívačka“.',
+      inbox: [{ from: 'Helpdesk automat', subj: 'Ticket 4711 (modrá obrazovka)', time: 'dnes', body: 'Nový ticket. Priorita: kritická. Zařazeno na pozici 312.' }],
+      sent: [], files: [{ name: 'TODO.txt', info: '1 řádek', body: '1) nic' }], trash: [],
+    },
+    kaja: {
+      owner: 'kaja', user: 'Kája (IT)', password: 'Legolas1998', motto: 'vitrína čeká',
+      guard: 'Ruce pryč. Mám tam rozehranou kampaň.',
+      inbox: [{ from: 'Účtárna', subj: 'Sázka platí', time: 'Pátek', body: 'Do konce měsíce. Jinak myješ nádobí v kuchyňce. Všechno. I ty hrnky z minulého kvartálu.' }],
+      sent: [], files: [{ name: 'vitrina_inventar.xls', info: '3 položky', body: 'Klávesnice (kafe, ředitel). Myš (1998). Toner (funkční!). Volné místo: 1.' }], trash: [],
+    },
+    mirek: {
+      owner: 'mirek', user: 'Mirek (IT)', password: 'ZeptejSeAI', motto: 'AI to zařídí',
+      guard: 'Moment, zeptám se AI, jestli můžeš. …AI říká, že ne.',
+      inbox: [{ from: 'AI', subj: 'RE: Odpověz za mě na všechno', time: 'dnes', body: 'Odpovězeno na 214 e-mailů. Ve 213 případech jsem doporučila restart.' }],
+      sent: [{ to: 'Uživatelé', subj: 'RE: Nefunguje mi…', time: 'dnes, 214×', body: 'Dobrý den, zkuste to prosím vypnout a zapnout. S pozdravem Mirek (AI)' }],
+      files: [], trash: [],
+    },
+    boss: {
+      owner: 'boss', user: 'Ing. Vrána', password: 'Hole-in-1', motto: 'synergie',
+      guard: '*zvedne hůl* Na ten počítač nesahá ani moje asistentka. Je tam strategie.',
+      inbox: [
+        { from: 'Centrála', subj: 'Čtvrtletní report – kde je?', time: 'Pondělí 7:00', body: 'Očekáváme report do konce dne. Loni jste poslal fotku golfového hřiště.' },
+        { from: 'Golf Club Corpora', subj: 'Potvrzení: turnaj „Strategický meeting“', time: 'Pátek', body: 'Váš strategický meeting (18 jamek) je potvrzen na příští středu.' },
+      ],
+      sent: [{ to: 'Centrála', subj: 'RE: Čtvrtletní report', time: 'Pondělí 7:05', body: 'Na reportu intenzivně pracuji. Osobně.' }],
+      files: [{ name: 'Strategie.doc', info: '1 slovo', body: '???' }],
+      trash: [{ name: 'Report_Q3_muj_pokus.doc', info: 'smazáno', body: 'Graf. Roste. (nedokončeno)' }],
+    },
+    vendula: {
+      owner: 'vendula', user: 'Vendula Krásná', password: 'Jednorozec_7', motto: 'filtruji přístup',
+      guard: 'Na můj stůl se nesahá. Ani pohledem. Na počítač už vůbec ne.',
+      inbox: [{ from: 'Ing. Vrána', subj: 'Kde mám dveře?', time: 'dnes', body: 'Vendulo, kde mám dveře?\n\nV.' }],
+      sent: [{ to: 'Ing. Vrána', subj: 'RE: Kde mám dveře?', time: 'dnes', body: 'Vpravo, pane řediteli. Jako včera.' }],
+      files: [{ name: 'Kdo co bere z kuchyňky.xls', info: '412 řádků', body: 'Jogurt (jahodový): podezřelý č. 1 – IT. Hrnek „Nejlepší zaměstnanec“: nový z marketingu.' }],
+      trash: [],
+    },
+    dana: {
+      owner: 'dana', user: 'Recepce', password: 'Monitoruju12let', motto: 'vstupní prostory',
+      guard: 'Tohle je recepce, ne internetová kavárna.',
+      inbox: [{ from: 'Kurýr', subj: 'Balík pro „IT, suterén“', time: 'každý den', body: 'Sedm pizz. Jako vždy. Nechám na recepci, dolů nejdu.' }],
+      sent: [], files: [{ name: 'Návštěvy_2019-2026.xls', info: '1 řádek', body: '2019: 1 návštěva (seděla na lavičce).' }], trash: [],
     },
   },
 
@@ -852,7 +1199,7 @@ const GAME_DATA = {
         done: {
           text: (g) => [
             `No tak, hotovo. Dokumenty máte vyplněné, ${g.name}. Teď už vás nemůžu držet.`,
-            'Tady je vaše zaměstnanecká karta. A teď jděte za svým vedoucím – ředitel Vrána, třetí patro, vedení. A snažte se nedělat problémy, mám už tak dost práce.',
+            'Tady je vaše zaměstnanecká karta. A teď jděte za svým vedoucím – ředitel Vrána, čtvrté patro, vedení. A snažte se nedělat problémy, mám už tak dost práce.',
           ],
           do: (g) => { g.set('onboarded'); g.give('badge'); g.toast('Získáno: Zaměstnanecká karta 🪪'); },
           choices: [{ text: 'Děkuji za čas, paní Zahořklá.', reply: '*vzdychne si* Jo jo.', end: true }],
@@ -860,7 +1207,7 @@ const GAME_DATA = {
         root: {
           text: (g) => (g.npcRoom('ludmila') === 'kitchen' ? 'Mám pauzu. Na obědě nejsem personální oddělení. Jsem jen žena s řízkem.' : '*vzdychne si* Zase vy? No super…'),
           choices: [
-            { text: 'Nesu vám čokoládu.', if: (g) => g.has('chocolate'), next: 'choco', do: (g) => { g.take('chocolate'); g.add('karma', 2); g.mod('stress', -5); } },
+            { text: 'Nesu vám čokoládu.', if: (g) => g.has('chocolate'), next: 'choco', do: (g) => { g.take('chocolate'); g.add('karma', 2); g.mod('stress', -5); g.relAdd('ludmila', 2); } },
             { text: 'Musím vám něco nahlásit. Týká se to IT.', if: (g) => g.f('bra_offer') && !g.f('pc_fixed') && !g.f('reported_it'), next: 'report' },
             { text: 'Můžu dostat jinou fotku na kartu?', once: true, reply: 'Ne. Typické.' },
             { text: 'Jak dlouho tady pracujete?', once: true, reply: 'Dvacet sedm let. Přežila jsem čtyři ředitele, tři fúze a jednu „digitální transformaci“. Ta byla nejhorší.' },
@@ -876,7 +1223,7 @@ const GAME_DATA = {
             '*vytočí číslo* Radku? Zahořklá. Ano, zase Kája. Ne, nechci slyšet nic o sázce. Počítač nového kolegy v marketingu. Hned. Ano, HNED.',
             'Tak. Do deseti minut to máte opravené. A ve sklepě vás teď budou nenávidět. Zapíšu si to. Jako „statečné“.',
           ],
-          do: (g) => { g.set('reported_it'); g.set('it_hostile'); g.set('pc_fixed'); g.take('ticket'); g.add('karma'); g.advance(10); g.toast('Počítač opraven na příkaz HR 💻 · IT tě teď nemá rádo'); },
+          do: (g) => { g.set('reported_it'); g.set('it_hostile'); ['ajtak', 'kaja', 'mirek', 'sam', 'vitek'].forEach((id) => g.relAdd(id, -2, true)); g.relAdd('ludmila', 1); g.set('pc_fixed'); g.take('ticket'); g.add('karma'); g.advance(10); g.toast('Počítač opraven na příkaz HR 💻 · IT tě teď nemá rádo'); },
         },
         choco: {
           text: [
@@ -901,7 +1248,7 @@ const GAME_DATA = {
             { text: 'Rozumím, šéfe.', next: 'accept' },
             { text: 'Můj počítač ale nefunguje…', if: (g) => g.f('pc_broken_seen') && !g.f('pc_fixed'), reply: (g) => `Co jsem právě říkal? Synergie, ${g.name}!` },
             { text: 'Je to můj první den…', once: true, reply: 'Tak to máte jedinečnou příležitost udělat první dojem. Do pěti.' },
-            { text: 'Jsem tu už od sedmi.', if: (g) => g.perk('ranni') && g.hour < 10, once: true, do: (g) => g.add('karma'), reply: 'Od sedmi? To se mi líbí. Já jsem tu od devíti, ale moje vize je tu od šesti.' },
+            { text: 'Jsem tu už od sedmi.', if: (g) => g.perk('ranni') && g.hour < 10, once: true, do: (g) => { g.add('karma'); g.relAdd('boss', 1); }, reply: 'Od sedmi? To se mi líbí. Já jsem tu od devíti, ale moje vize je tu od šesti.' },
             { text: 'Nejlíp pracuju večer.', if: (g) => g.perk('sova'), once: true, do: (g) => g.mod('stress', 5), reply: 'Večer? Výborně. Pak můžete zůstat přesčas. Neplaceně, samozřejmě – to je investice do kariéry.' },
           ],
         },
@@ -921,7 +1268,7 @@ const GAME_DATA = {
         },
         deliver: {
           text: 'To je report? Ukažte…',
-          choices: [{ text: 'Předat report', next: 'delivered', do: (g) => { g.take('report'); g.set('q_report', 2); g.add('karma', g.f('insider') ? 3 : 2); g.mod('stress', -25); } }],
+          choices: [{ text: 'Předat report', next: 'delivered', do: (g) => { g.take('report'); g.set('q_report', 2); g.add('karma', (g.f('insider') ? 3 : 2) - (g.f('report_late') ? 1 : 0)); if (!g.f('report_late')) g.relAdd('boss', 1); g.mod('stress', -25); } }],
         },
         delivered: {
           text: (g) => (g.f('insider')
@@ -944,15 +1291,18 @@ const GAME_DATA = {
           text: (g) => (g.npcRoom('ajtak') === 'kitchen' ? 'Nevidíš, že obědvám? Moje mikrovlnka, můj čas.'
             : g.f('it_hostile') ? '*ani se neotočí* Á, udavač. Co zas?'
             : g.f('pc_fixed') ? 'Zase ty? Co zas nefunguje?'
-            : g.f('it_laughed') ? '*sundá jedno sluchátko* No?'
+            : g.f('it_ready') ? '*sundá jedno sluchátko* No?'
+            : g.f('it_restart_order') ? (g.f('it_restart_done') ? '*ani se neotočí* Tak co? Restartováno?' : '*ani se neotočí* Už jsi to restartoval? Ne? Tak co tu děláš.')
             : g.f('it_smoke') ? '*kašle* Někdo nám podpálil ventilaci! Bod tři, větrat… *všimne si tě* Kdo jsi? To je fuk. Co chceš?'
             : '*sundá jedno sluchátko* Kdo tě sem pustil? …To je fuk. Co chceš?'),
           choices: [
             { text: 'Můj počítač má modrou obrazovku.', if: (g) => inIT(g) && !g.f('pc_fixed') && !g.f('it_laughed'), next: 'laugh1' },
-            { text: 'Tak mi s tím pomoz. Prosím.', if: (g) => inIT(g) && g.f('it_laughed') && !g.f('pc_fixed'), next: 'terms' },
-            { text: 'Tady je ticket. A kafe.', if: (g) => inIT(g) && g.f('it_laughed') && !g.f('pc_fixed') && g.has('ticket') && g.has('coffee'), next: 'fix' },
-            { text: 'Ticket mám. A taky jsem byl vzhůru do tří.', if: (g) => inIT(g) && g.f('it_laughed') && !g.f('pc_fixed') && g.has('ticket') && g.perk('sova') && !g.has('coffee'), next: 'owl_fix' },
-            { text: 'Kde vezmu kafe?', if: (g) => g.f('it_laughed') && !g.f('pc_fixed') && !g.has('coffee'), reply: 'Kuchyňka ve druhém patře, hned vedle marketingu. Hrnky jsou v myčce. Čisté. Teoreticky.' },
+            { text: 'Restartoval jsem to. Pořádně. Nepomohlo.', if: (g) => inIT(g) && g.f('it_restart_done') && !g.f('it_ready') && !g.f('pc_fixed'), next: 'terms' },
+            { text: 'Vždyť jsem to restartoval už ráno!', if: (g) => inIT(g) && g.f('it_restart_order') && !g.f('it_restart_done') && !g.f('pc_fixed'), reply: 'To říká každej. Nevěřím. Běž nahoru a restartuj to pořádně.' },
+            { text: 'Tak mi s tím pomoz. Prosím.', if: (g) => inIT(g) && g.f('it_ready') && !g.f('pc_fixed'), next: 'terms' },
+            { text: 'Tady je ticket. A kafe.', if: (g) => inIT(g) && g.f('it_ready') && !g.f('pc_fixed') && g.has('ticket') && g.has('coffee'), next: 'fix' },
+            { text: 'Ticket mám. A taky jsem byl vzhůru do tří.', if: (g) => inIT(g) && g.f('it_ready') && !g.f('pc_fixed') && g.has('ticket') && g.perk('sova') && !g.has('coffee'), next: 'owl_fix' },
+            { text: 'Kde vezmu kafe?', if: (g) => g.f('it_ready') && !g.f('pc_fixed') && !g.has('coffee'), reply: 'Kuchyňka ve druhém patře, hned vedle marketingu. Hrnky jsou v myčce. Čisté. Teoreticky.' },
             { text: 'Spravíš mi to teď? Když už jsi tady…', if: (g) => g.npcRoom('ajtak') === 'kitchen' && !g.f('pc_fixed'), reply: 'Na obědě nejsem IT. Jsem jen chlap s gulášem. Za tři čtvrtě hodiny ve sklepě.' },
             { text: 'Tiskárna hlásí zásobník C.', if: (g) => g.f('print_sent') && !g.f('printer_fixed'), reply: 'Tiskárny? To není IT, to je okultismus. Za tím jdi za panem Novákem, údržbářem.' },
             { text: 'Proč sedíte ve sklepě?', once: true, reply: 'Nepotřebujem okna. Svět je v monitoru. A ve sklepě nás nenajde ředitel. Zatím to funguje.' },
@@ -963,9 +1313,18 @@ const GAME_DATA = {
         },
         laugh1: { text: '*otočí se ke klukům* Slyšíte to? Modrou obrazovku!', next: 'laugh2' },
         laugh2: { who: 'kaja', text: '*řehtá se* A zkoušel jsi to vypnout a zapnout? Hahaha. Nový, co?', next: 'laugh3' },
-        laugh3: { who: 'mirek', text: 'Moment, zeptám se AI. …AI říká, ať se zeptáš AI.', next: 'terms', do: (g) => g.set('it_laughed') },
+        laugh3: { who: 'mirek', text: 'Moment, zeptám se AI. …AI říká, ať se zeptáš AI.', next: 'restart_order', do: (g) => g.set('it_laughed') },
+        restart_order: {
+          text: 'Tak hele, nováčku. Zkoušel jsi to restartovat?',
+          choices: [
+            { text: 'Ano. Desetkrát.', do: (g) => g.set('it_restart_order'), reply: 'To říká každej. Nevěřím ti ani slovo. Běž nahoru, restartuj to pořádně a pak přijď. Nebo nechoď.', end: true },
+            { text: 'Ne…', do: (g) => g.set('it_restart_order'), reply: 'No vidíš. Devadesát procent naší práce. Běž nahoru, restartuj to a pak přijď. Nebo nechoď.', end: true },
+          ],
+        },
         terms: {
+          do: (g) => g.set('it_ready'),
           text: (g) => [
+            'Restartoval a nepomohlo. Hm. To se stává asi tak… pokaždé.',
             'Hele. Nahoru nejezdíme. Výtah tam jezdí, my ne. Nahoře je denní světlo a ředitel. Obojí nám škodí.',
             g.has('ticket')
               ? 'Ticket máš, to je začátek. Ale bez kafe nefunguju. Ani já, ani tvůj počítač. Dones kafe a spravím ti to vzdáleně.'
@@ -977,11 +1336,11 @@ const GAME_DATA = {
         },
         fix: {
           text: 'Konečně… *srk* Ticket 4711, jo. *ťuk ťuk ťuk* Vzdálená plocha, restart… Hotovo. Nainstaloval jsem ti aktualizace. Všech 147.',
-          do: (g) => { g.take('coffee'); g.take('ticket'); g.set('pc_fixed'); g.advance(15); g.toast('Počítač opraven 💻'); },
+          do: (g) => { g.take('coffee'); g.take('ticket'); g.set('pc_fixed'); g.advance(15); g.relAdd('ajtak', 1); g.toast('Počítač opraven 💻'); },
         },
         owl_fix: {
           text: ['*poprvé se na tebe pořádně podívá* Do tří? Deploy v pátek večer?', 'Jeden z nás. Sovy drží spolu. Kafe nepotřebuju, ticket stačí. …*ťuk ťuk* Hotovo, vzdáleně.'],
-          do: (g) => { g.take('ticket'); g.set('pc_fixed'); g.add('karma'); g.advance(15); g.toast('Počítač opraven – sovy drží spolu 🦉'); },
+          do: (g) => { g.take('ticket'); g.set('pc_fixed'); g.add('karma'); g.advance(15); g.relAdd('ajtak', 1); g.toast('Počítač opraven – sovy drží spolu 🦉'); },
         },
       },
     },
@@ -992,7 +1351,7 @@ const GAME_DATA = {
         root: {
           text: (g) => (g.f('it_hostile') ? '*zaklapne notebook* Hele, udavač. Tady nic, tady nikdo.' : g.f('pc_fixed') ? '*hraje hru* Hm?' : '*nehne se od monitoru* Co je?'),
           choices: [
-            { text: 'Prý bys šel nahoru spravit počítač?', if: (g) => g.f('it_laughed') && !g.f('pc_fixed') && !g.f('bra_offer') && !g.f('it_hostile'), next: 'offer' },
+            { text: 'Prý bys šel nahoru spravit počítač?', if: (g) => g.f('it_ready') && !g.f('pc_fixed') && !g.f('bra_offer') && !g.f('it_hostile'), next: 'offer' },
             { text: 'Tak ještě jednou. Co přesně chceš?', if: (g) => g.f('bra_offer') && !g.f('pc_fixed') && !g.has('bra'), reply: 'Podprsenku asistentky ředitele. Do vitríny. Je to sázka s klukama z účtárny. Dlouhá historie.' },
             { text: 'Mám to.', if: (g) => g.has('bra') && !g.f('pc_fixed'), next: 'deal' },
             { text: 'Co je to za vitrínu?', once: true, reply: 'Trofeje. Klávesnice, do které ředitel vylil kafe. Myš z roku 1998. Poslední funkční toner. A jedno volné místo.' },
@@ -1016,7 +1375,7 @@ const GAME_DATA = {
             'Slovo ajťáka. Jedu nahoru. *odchází k výtahu a na dvacet minut mizí v denním světle*',
           ],
           do: (g) => {
-            g.take('bra'); g.take('ticket'); g.set('pc_fixed'); g.set('bra_deal'); g.advance(20); g.add('karma', -1);
+            g.take('bra'); g.take('ticket'); g.set('pc_fixed'); g.set('bra_deal'); g.relAdd('kaja', 2); g.advance(20); g.add('karma', -1);
             g.toast('Počítač opraven. Kája má novou trofej 🏆 (−1 karma)');
           },
         },
@@ -1051,9 +1410,9 @@ const GAME_DATA = {
             { text: 'Můžu jít za panem ředitelem?', reply: (g) => (g.f('onboarded') ? 'Dveře vpravo. Klepat nemusíte, stejně neodpoví.' : 'Bez vstupního dotazníku pro něj neexistujete. Pro mě taky ne.') },
             { text: 'Jak dlouho tady pracujete?', once: true, reply: 'Dost dlouho na to, abych věděla, kdo co bere z kuchyňky. A kdo co bere odjinud.' },
             { text: 'Máte ráda květiny?', once: true, reply: 'Kdo nemá? Za dvanáct let mi tu nikdo neposlal ani kaktus. Kurýr by stejně musel nechat kytku na recepci, sem nahoru nikoho cizího nepouštím.' },
-            { text: 'Kdo ví…', if: (g) => g.npcRoom('vendula') === 'recepce', once: true, reply: '*zčervená* Kdo ví… No. Musím je dát do vody. A pak zpátky nahoru. Pan ředitel beze mě neví, kde má dveře.' },
+            { text: 'Kdo ví…', if: (g) => g.npcRoom('vendula') === 'recepce', once: true, do: (g) => g.relAdd('vendula', 1), reply: '*zčervená* Kdo ví… No. Musím je dát do vody. A pak zpátky nahoru. Pan ředitel beze mě neví, kde má dveře.' },
             { text: 'Kdy chodíte na oběd?', once: true, reply: 'Ve dvanáct. A skříňku mám zamčenou, kdyby vás to zajímalo. …Proč by vás to zajímalo?' },
-            { text: 'Hezké… boty.', once: true, do: (g) => g.mod('stress', 3), reply: 'Tohle si zapíšu. A nebude to pozitivní.' },
+            { text: 'Hezké… boty.', once: true, do: (g) => { g.mod('stress', 3); g.relAdd('vendula', -1); }, reply: 'Tohle si zapíšu. A nebude to pozitivní.' },
             { text: 'Nepůjčila byste mi… podprsenku?', if: (g) => g.f('bra_offer') && !g.has('bra') && !g.f('pc_fixed'), next: 'outrage' },
             { text: 'Nečum.', once: true, reply: 'Já nečumím. Já filtruju přístup.' },
           ],
@@ -1103,11 +1462,11 @@ const GAME_DATA = {
           text: (g) => (g.npcRoom('kreativka') === 'kitchen' ? 'Mňam, quinoa s avokádem. Chceš ochutnat? Ne? Tvoje škoda.' : 'Ahoj. Co potřebuješ?'),
           choices: [
             { text: 'Na čem pracuješ?', once: true, reply: 'Na novém logu pro klienta. Je to kruh. Klient chce, aby byl víc kulatý.' },
-            { text: 'Nevíš, kde mám hrnek?', if: (g) => g.f('it_laughed') && !g.f('mug_found'), reply: 'Nový hrnek? V myčce v kuchyňce jich je spousta. Vezmi ten „Nejlepší zaměstnanec“, ten nikdo nechce.' },
+            { text: 'Nevíš, kde mám hrnek?', if: (g) => g.f('it_ready') && !g.f('mug_found'), reply: 'Nový hrnek? V myčce v kuchyňce jich je spousta. Vezmi ten „Nejlepší zaměstnanec“, ten nikdo nechce.' },
             { text: 'Tiskárna nefunguje.', if: (g) => g.f('print_sent') && !g.f('printer_fixed'), reply: 'Na tu sahá jen pan Novák, údržbář. Poznáš ho podle cinkání klíčů. A podle kouře, chodí kouřit za budovu.' },
-            { text: 'Jaké jsou korporátní barvy?', if: (g) => g.f('q_report') === 1 && !g.f('report_written'), once: true, reply: 'Oficiálně? „Dynamická modř a progresivní oranž“. Neoficiálně modrá a oranžová. Vrána nic jiného nepozná.', do: (g) => g.set('insider') },
+            { text: 'Jaké jsou korporátní barvy?', if: (g) => g.f('q_report') === 1 && !g.f('report_written') && g.rel('kreativka') >= 3, once: true, reply: 'Oficiálně? „Dynamická modř a progresivní oranž“. Neoficiálně modrá a oranžová. Vrána nic jiného nepozná.', do: (g) => g.set('insider') },
             { text: 'Taky nekouříš?', if: (g) => g.perk('nekurak'), once: true, reply: 'Ne, já jen vapuju mango. To se nepočítá. To je aromaterapie.' },
-            { text: 'Zalil jsem fíkus.', if: (g) => g.f('watered') && !g.f('bara_plant'), do: (g) => { g.set('bara_plant'); g.add('karma'); }, reply: 'Fakt? Ty jsi poklad! Fíkus Bohouš ti děkuje. Já taky.' },
+            { text: 'Zalil jsem fíkus.', if: (g) => g.f('watered') && !g.f('bara_plant'), do: (g) => { g.set('bara_plant'); g.add('karma'); g.relAdd('kreativka', 1); }, reply: 'Fakt? Ty jsi poklad! Fíkus Bohouš ti děkuje. Já taky.' },
             { text: 'Ten šéf se úplně zbláznil…', once: true, reply: 'Je to magor.' },
             { text: 'Nečum.', once: true, reply: 'Nečumim, kámo.' },
           ],
@@ -1146,7 +1505,7 @@ const GAME_DATA = {
             '*podá ti zapalovač* No vida, kolega. Konečně někdo normální z marketingu.',
             'Víš, co ti řeknu? Vrána reporty nečte. Kouká jen, jestli grafy rostou a jestli jsou v korporátních barvách. Modrá a oranžová. Nic víc.',
           ],
-          do: (g) => { g.set('smoked_novak'); g.set('insider'); g.set('last_smoke', g.hour); g.advance(10); g.mod('stress', -25); g.mod('energy', 5); g.toast('Insider info: Vrána miluje modrou a oranžovou 🤫'); },
+          do: (g) => { g.set('smoked_novak'); g.set('insider'); g.relAdd('udrzbar', 1); g.set('last_smoke', g.hour); g.advance(10); g.mod('stress', -25); g.mod('energy', 5); g.toast('Insider info: Vrána miluje modrou a oranžovou 🤫'); },
         },
       },
     },
@@ -1169,7 +1528,7 @@ const GAME_DATA = {
           text: (g) => (g.perk('ranni') && g.hour < 10 ? 'Dobré ráno! Vy jste taky ranní? Konečně někdo, kdo nechodí v 9:58.' : `Dobrý den, ${g.company}, jak vám mohu… jo, to jsi ty. Ahoj.`),
           choices: [
             { text: 'Kde je personální?', if: (g) => !g.f('onboarded'), reply: 'První patro. Výtah. Paní Zahořklá. Hodně štěstí.' },
-            { text: 'Kde najdu ředitele?', reply: (g) => (g.f('q_report') ? 'Nahoře ve třetím. Vendula vám řekne víc. Nebo míň. Spíš míň.' : 'Třetí patro, vedení. Výtahem až nahoru. Nejdřív ale musíte přes Vendulu. Hodně štěstí.') },
+            { text: 'Kde najdu ředitele?', reply: (g) => (g.f('q_report') ? 'Nahoře ve čtvrtém. Vendula vám řekne víc. Nebo míň. Spíš míň.' : 'Čtvrté patro, vedení. Výtahem až nahoru. Nejdřív ale musíte přes Vendulu. Hodně štěstí.') },
             { text: 'Kde sedí IT?', once: true, reply: 'Ve sklepě. Výtahem na mínus jedničku. Nikdo tam nejezdí dobrovolně. Stážista č. 7 tam jel pro toner v roce 2019.' },
             { text: 'Kde je tu kuřárna?', if: (g) => g.perk('kurak'), once: true, reply: 'Zadními dveřmi za recepcí. Za budovou, vedle kontejneru na strategie.' },
             { text: 'Kdy je oběd?', once: true, reply: 'Ve dvanáct. Ajťák chodí v 11:59, aby měl nejlepší místo u mikrovlnky.' },
@@ -1188,8 +1547,8 @@ const GAME_DATA = {
         root: {
           text: 'Hlavní vchod. Venku je svět, kde nikdo neříká „pojďme si to sesynchronizovat“.',
           choices: [
-            { text: 'Jít domů (ukončit den)', if: (g) => g.hour >= 16 || g.f('q_report') === 2, next: 'leave' },
-            { text: 'Jít domů hned teď', if: (g) => g.hour < 16 && g.f('q_report') !== 2, reply: 'Ne. Šéf by tě viděl na kameře. Má kameru i ve vchodu. Hlavně ve vchodu.' },
+            { text: 'Jít domů (ukončit den)', if: (g) => g.hour >= 17 || (g.day === 1 && g.f('q_report') === 2), next: 'leave' },
+            { text: 'Jít domů hned teď', if: (g) => !(g.hour >= 17 || (g.day === 1 && g.f('q_report') === 2)), reply: 'Ne. Šéf by tě viděl na kameře. Má kameru i ve vchodu. Hlavně ve vchodu.' },
             { text: 'Jít se projít ven', once: true, reply: 'Venku začalo pršet. Vždycky, když se chceš jít projít, prší. To je firemní benefit.' },
           ],
         },
@@ -1205,22 +1564,24 @@ const GAME_DATA = {
           text: 'Modrá obrazovka smrti. Pod smutným smajlíkem stojí: „Váš počítač narazil na problém. Kontaktujte IT. IT nekontaktujte.“',
           do: (g) => g.set('pc_broken_seen'),
           choices: [
-            { text: 'Zkusit ho restartovat (10 min)', do: (g) => { g.advance(10); g.mod('stress', 5); }, reply: 'Restart trvá deset minut a skončí stejnou modrou obrazovkou. Tohle chce IT.' },
+            { text: 'Zkusit ho restartovat (10 min)', if: (g) => !(g.f('it_restart_order') && !g.f('it_restart_done')), do: (g) => { g.advance(10); g.mod('stress', 5); }, reply: 'Restart trvá deset minut a skončí stejnou modrou obrazovkou. Tohle chce IT.' },
+            { text: 'Restartovat pořádně, jak chtěl Ondra (10 min)', if: (g) => g.f('it_restart_order') && !g.f('it_restart_done'), do: (g) => { g.advance(10); g.mod('stress', 5); g.set('it_restart_done'); }, reply: 'Vypneš. Počkáš. Zapneš. Počkáš. …Modrá obrazovka. Smajlík vypadá, že to čekal. Ty taky.' },
             { text: 'Hledat kontakt na IT', once: true, reply: 'Na rámečku monitoru je nalepený vybledlý lísteček: „IT HELPDESK – linka 4711“. Pod tím: „Nevolat po 16:00. Ani před.“' },
             { text: 'Kopnout do počítače', once: true, do: (g) => g.mod('stress', -3), reply: 'Počítač se ani nehne. Smajlík se tváří ještě smutněji. Ulevilo se ti, jemu ne.' },
           ],
         },
         ...flowerNodes('eshop', 'menu'),
         menu: {
-          text: (g) => (g.f('report_written') ? 'Report je hotový. Na ploše bliká ikona tiskárny.' : 'Počítač běží. Ve schránce máš 248 nepřečtených e-mailů. První den.'),
+          text: (g) => (g.f('report_written') ? 'Report je hotový. Na ploše bliká ikona tiskárny.' : 'Prázdný dokument „Report_Q3.docx“. Kurzor bliká. Vyčítavě.'),
           choices: [
             { text: (g) => (g.f('old_report') ? 'Napsat report podle loňského (20 min)' : 'Napsat čtvrtletní report (1 h)'), if: (g) => g.f('q_report') === 1 && !g.f('report_written'), next: 'write' },
-            { text: 'Napsat report… o čem vlastně?', if: (g) => !g.f('q_report'), reply: 'Nejdřív bys měl zjistit, co po tobě šéf chce. Sedí ve třetím patře, ve vedení.' },
+            { text: 'Napsat report… o čem vlastně?', if: (g) => !g.f('q_report'), reply: 'Nejdřív bys měl zjistit, co po tobě šéf chce. Sedí ve čtvrtém patře, ve vedení.' },
             { text: 'Poslat report na tiskárnu', if: (g) => g.f('report_written') && !g.f('print_sent'), do: (g) => g.set('print_sent'), reply: 'Odesláno. Z tiskárny se ozval zvuk, který nevěstí nic dobrého.' },
-            { text: 'Přečíst e-maily (15 min)', do: (g) => { g.advance(15); g.mod('stress', 3); }, reply: '„RE: RE: FW: Kdo si vzal můj jogurt“, „Povinné školení o efektivitě (4 h)“, „Teambuilding: paintball s vedením“.' },
-            { text: 'Objednat květiny z e-shopu', if: (g) => !g.f('flowers_at'), next: 'flowers' },
-            { text: 'Zahrát si solitaire (30 min)', do: (g) => { g.advance(30); g.mod('stress', -10); }, reply: 'Vyhrál jsi. Nikdo to neviděl. Jako všechny tvé úspěchy.' },
           ],
+        },
+        solitaire: {
+          text: 'Solitaire. Karty jsou rozdané od minulého kvartálu. Někdo tu hru nechal v půlce. Asi tvůj předchůdce.',
+          choices: [{ text: 'Zahrát si (30 min)', do: (g) => { g.advance(30); g.mod('stress', -10); }, reply: 'Vyhrál jsi. Nikdo to neviděl. Jako všechny tvé úspěchy.' }],
         },
         write: {
           text: (g) => [
@@ -1381,6 +1742,78 @@ const GAME_DATA = {
       },
     },
 
+    // ---------- další ajťáci ----------
+    sam: {
+      start: 'root',
+      nodes: {
+        root: {
+          text: (g) => (g.f('it_hostile') ? '*otočí monitor* Udavačům kurz neříkám.' : '*kouká na graf* Roste. Roste! …Klesá. To je dobrý, to je korekce.'),
+          choices: [
+            { text: 'Co to tam hučí?', once: true, reply: 'Topení. Firemní. Shodou okolností produkuje bitcoiny. Elektřinu platí firma, teplo má sklep, zisk mám já. Synergie.' },
+            { text: 'Ví o tom ředitel?', once: true, reply: 'Ředitel si myslí, že blockchain je řetěz na kolo. Nechme ho při tom.' },
+            { text: 'Spravíš mi počítač?', if: (g) => !g.f('pc_fixed'), reply: 'Já dělám infrastrukturu. Tvůj počítač je periferie. Periferie dělá Ondra. Když se mu chce.' },
+            { text: 'Nečum.', once: true, reply: 'Nečumim. Sleduju trh.' },
+          ],
+        },
+      },
+    },
+    vitek: {
+      start: 'root',
+      nodes: {
+        root: {
+          text: (g) => (g.f('it_hostile') ? '*zavře skříň* Tady nic neroste. Hlavně ne pro tebe.' : '*zalévá něco ve skříni* Ticho, prosím. Jsou citlivé na stres.'),
+          choices: [
+            { text: 'Co to pěstuješ?', once: true, reply: 'Bazalku. Je to napsané na cedulce. Fialové světlo potřebuje, protože je to… italská bazalka.' },
+            { text: 'Voní to tu zvláštně.', once: true, reply: 'To je ventilace. A pizza. A bazalka. Hlavně bazalka. Neptej se.' },
+            { text: 'Spravíš mi počítač?', if: (g) => !g.f('pc_fixed'), reply: 'Já jsem na zeleň. Kdyby ti zvadl monitor, tak přijď.' },
+            { text: 'Nečum.', once: true, reply: 'Já nečumím, kámo. Já jsem úplně v klidu.' },
+          ],
+        },
+      },
+    },
+    manager: {
+      start: 'root',
+      nodes: {
+        root: {
+          text: 'Vy jste kdo? Vyšší management? Ne? Tak tohle jste neviděl.',
+          choices: [{ text: 'Nic jsem neviděl.', reply: 'Výborně. Máte budoucnost.' }],
+        },
+      },
+    },
+
+    // ---------- dotaz na hráče během porady (spouští meetingTick) ----------
+    meeting: {
+      start: 'briefing',
+      nodes: {
+        briefing: {
+          text: (g) => (g.f('q_report') === 2
+            ? `${g.name}! Vy jste včera odevzdal report. Shrňte nám ho. Jednou větou. Bez čísel.`
+            : `${g.name}! Vy jste ten nový. Jak jste na tom s tím reportem?`),
+          choices: [
+            { text: 'Všechno roste. Hlavně to, co klesá.', do: (g) => { g.add('karma'); g.relAdd('boss', 1); }, reply: 'Vidíte? Tohle je člověk, který poslouchá! Berte si příklad.', end: true },
+            { text: 'Upřímně? Většinu dne jsem strávil na telefonu s automatem.', do: (g) => { g.add('karma', -1); g.relAdd('boss', -1); g.relAdd('kreativka', 1); }, reply: '*ticho* …To si vezmeme offline. *Bára se dusí smíchy*', end: true },
+            { text: 'Byl bych dál, kdyby Bára dodala grafy včas.', do: (g) => { g.add('karma', -1); g.relAdd('kreativka', -2); }, replyWho: 'kreativka', reply: 'Cože?! Já jsem žádné grafy… Dobře. Dobře. To si zapamatuju.', end: true },
+          ],
+        },
+        brainstorm: {
+          text: 'A co náš nováček? Sem s nápadem! Hlavně ať je odvážný.',
+          choices: [
+            { text: 'Spojme synergii s inovací. Synovace.', do: (g) => { g.add('karma'); g.relAdd('boss', 1); }, reply: 'SYNOVACE! Vendulo, zaregistrujte ochrannou známku. Ihned.', end: true },
+            { text: 'Co kdybychom zkusili… pracovat?', do: (g) => { g.add('karma', -1); g.relAdd('boss', -1); g.relAdd('ludmila', 1); }, reply: 'Haha. Hahaha. Ne. *Ludmila se skoro usměje*', end: true },
+            { text: 'Nápad bych měl, ale paní Zahořklá mi nevydala formulář I-3.', do: (g) => { g.add('karma', -1); g.relAdd('ludmila', -2); }, replyWho: 'ludmila', reply: '*velmi dlouze se na tebe podívá* Zapíšu si to. Tužkou, která se nedá vygumovat.', end: true },
+          ],
+        },
+        retro: {
+          text: 'Nováčku, vy jste měl ten incident s počítačem. Co jste si z toho odnesl?',
+          choices: [
+            { text: 'Že každá modrá obrazovka je příležitost k růstu.', do: (g) => { g.add('karma'); g.relAdd('boss', 1); }, reply: 'Learning experience! Přesně tak. Vendulo, zapište to tučně.', end: true },
+            { text: 'Že helpdesk má víc pater než tahle budova.', do: (g) => { g.add('karma', -1); g.relAdd('boss', -1); g.relAdd('kreativka', 1); }, reply: '*Bára se směje, Ludmila si odkašle* Humor na poradu nepatří. Zapište to.', end: true },
+            { text: 'Že ajťáci se dole jen flákají a těží bitcoiny.', do: (g) => { g.add('karma', -1); ['ajtak', 'kaja', 'mirek', 'sam', 'vitek'].forEach((id) => g.relAdd(id, -1, true)); g.toast('IT se o tvém vystoupení na poradě dozví. Všichni ajťáci ▼'); }, reply: 'Opravdu? To si prověřím. Vendulo, napište do IT. Až se připojí videokonference.', end: true },
+          ],
+        },
+      },
+    },
+
     coffee: {
       who: 'narrator',
       start: 'root',
@@ -1407,6 +1840,12 @@ const GAME_DATA = {
   // ---------------------------------------------------------------
   onTick(g, m) {
     const h = g.hour;
+    meetingTick(g);
+    if (g.f('fired')) return;
+    if (g.day === 1 && h >= 17 && g.f('q_report') === 1 && !g.f('report_late')) {
+      g.set('report_late'); g.add('karma', -1);
+      g.toast('⏰ 17:00. Termín reportu vypršel. Ředitel si toho všimne, až dohraje jamku. (−1 karma)');
+    }
     if (g.f('flowers_at') && h >= g.f('flowers_at') && !g.f('flowers_toast')) {
       g.set('flowers_toast');
       g.toast('💐 Na recepci dorazil kurýr s květinami pro Vendulu. Předsíň ředitele je na půl hodiny bez dozoru.');
@@ -1452,7 +1891,7 @@ const GAME_DATA = {
     const q = g.f('q_report');
     if (!g.f('met_dana')) out.push('Ohlas se na recepci.');
     else if (!g.f('onboarded')) out.push('Vyplň vstupní dotazník u paní Zahořklé (výtahem do 1. patra).');
-    else if (!q) out.push('Ohlas se u ředitele (3. patro, vedení).');
+    else if (!q) out.push('Ohlas se u ředitele (4. patro, vedení).');
     else if (q === 1) {
       if (!g.f('report_written')) {
         if (!g.f('pc_fixed')) {
@@ -1463,7 +1902,8 @@ const GAME_DATA = {
               out.push('IT sedí v suterénu (výtahem na −1). Dostaň se dovnitř.');
               if (g.f('scanner_tried') && !g.has('photo')) out.push('Tip: skener chce obličej. Nemusí být nutně tvůj.');
             } else out.push('Dveře do IT jsou otevřené. Promluv s ajťáky.');
-          } else if (g.has('bra')) out.push('Dones Kájovi, co chtěl. (Nebo si to ještě rozmysli.)');
+          } else if (!g.f('it_ready')) out.push(g.f('it_restart_done') ? 'Restart nepomohl. Vrať se za ajťáky do suterénu.' : 'Ajťáci ti nevěří. Běž nahoru a restartuj počítač.');
+          else if (g.has('bra')) out.push('Dones Kájovi, co chtěl. (Nebo si to ještě rozmysli.)');
           else {
             out.push('Přemluv ajťáky, ať ti počítač spraví.');
             if (!g.has('ticket')) out.push('Tip: Ondra bez ticketu z helpdesku nic nedělá.');
@@ -1475,7 +1915,9 @@ const GAME_DATA = {
       else if (!g.f('printer_fixed')) out.push('Tiskárna se zasekla. Najdi údržbáře.');
       else if (!g.has('report')) out.push('Vyzvedni report z tiskárny.');
       else out.push('Odnes report řediteli.');
-    } else out.push('Hotovo! Hlavním vchodem můžeš jít domů.');
+    } else out.push(g.hour >= 17 ? 'Padla. Hlavním vchodem můžeš jít domů.' : g.day === 1 ? 'Hotovo! Hlavním vchodem můžeš jít domů.' : 'Přežij pracovní den. Odejít můžeš po 17:00.');
+    const mt = meetingToday(g);
+    if (mt && g.f('meet_done') !== g.day && !g.f('meet_state')) out.unshift(`V 9:00 je ${MEET_NAMES[mt]} v zasedací místnosti (3. patro).`);
     if (!g.f('watered')) out.push('Bonus: fíkus v open spacu vypadá žíznivě.');
     if (g.perk('kurak') && !g.f('insider') && q === 1) out.push('Bonus: za budovou se prý dozvíš drby.');
     if (q === 1 && !g.f('old_report') && !g.f('report_written')) out.push('Tip: starý počítač na personálním má archiv.');
@@ -1485,6 +1927,22 @@ const GAME_DATA = {
   // ---------------------------------------------------------------
   //  UDÁLOSTI
   // ---------------------------------------------------------------
+  /** Hráč vešel do místnosti – tady se eviduje příchod na poradu. */
+  onEnterRoom(g, to, from) {
+    if (!meetingToday(g) || g.f('meet_done') === g.day) return;
+    const h = g.hour;
+    if (to === 'meeting' && !g.f('meet_state')) {
+      if (h < 9) g.set('meet_state', 'early');
+      else if (h <= 9 + 10 / 60) g.set('meet_state', 'ontime');
+      else if (h < 10) {
+        g.set('meet_state', 'late'); g.add('karma', -1); g.relAdd('boss', -1, true);
+        g.toast('Na poradu jsi přišel pozdě. −1 karma');
+        setTimeout(() => g.say('Zapisuju: pozdní příchod. S vykřičníkem. Dvěma.', 'vendula'), 600);
+      }
+    }
+    // kdo přišel dřív, ale před začátkem zase odešel, ten tu nebyl
+    if (from === 'meeting' && g.f('meet_state') === 'early' && h < 9) g.set('meet_state', false);
+  },
   onStart(g) {
     g.toast(`Pondělí, 8:00. První den ve firmě ${g.company}.`);
     setTimeout(() => g.say('První den v nové práci. Měl bych se ohlásit na recepci.'), 900);
@@ -1493,8 +1951,18 @@ const GAME_DATA = {
     // Sem můžeš přidat obsah dalších dnů (nové úkoly, flagy, ...)
     g.setStat('energy', g.perk('ranni') ? 85 : g.perk('sova') ? 65 : 75);
     g.setStat('stress', 20);
-    g.set('last_smoke', 8);
-    g.toast(`${g.dayName}, den ${g.day}. Nový den, stejné problémy.`);
+    g.set('last_smoke', g.hour);
+    ['flowers_at', 'flowers_toast', 'meet_state'].forEach((k) => g.set(k, false));
+    const mt = meetingToday(g);
+    if (g.f('overslept') === g.day) {
+      // noční sova zaspala: přijde v 9:30 a někdo jí to vždycky vytmaví
+      g.mod('stress', 10);
+      g.toast(`${g.dayName}, 9:30. Zaspal jsi. Budík zvonil. Třikrát.`);
+      setTimeout(() => g.say(mt ? 'No to je dost! Porada začala v devět. Vendula si to už zapisuje.' : 'Dobré poledne! Devět třicet. Já to neviděla. Ale kamera jo.', 'dana'), 900);
+    } else g.toast(`${g.dayName}, ${g.timeStr}. Nový den, stejné problémy.`);
+    if (g.dow === 1) g.toast('Víkend utekl. Jako vždycky.');
+    if (mt) g.toast(`Dnes v 9:00: ${MEET_NAMES[mt]} v zasedací místnosti (3. patro).`);
+    if (partyToday(g)) g.toast('Dnes má poradu vyšší management. Tebe se netýká. Koukat přes sklo ale můžeš.');
   },
   onDayEnd(g) {
     const q = g.f('q_report');
@@ -1503,7 +1971,9 @@ const GAME_DATA = {
     if (g.f('fired')) {
       return {
         title: 'Vyhazov',
-        text: (g.hour < 12 ? 'Tvůj první pracovní den skončil dřív než oběd.' : 'Tvůj první pracovní den skončil dřív než pracovní doba.') + ' Do vitríny v IT nepřibylo nic, do osobního spisu v HR přibyla jedna velmi dlouhá poznámka. Kája prý sázku prohrál.',
+text: g.f('fired_reason') === 'meetings'
+          ? 'Tři zmeškané porady. Paní Zahořklá si tě předvolala, podívala se přes brýle a řekla jen: „Zapíšu si to. Naposledy.“ Na poradě o tvém odchodu jsi mimochodem taky chyběl.'
+          : (g.hour < 12 ? 'Tvůj první pracovní den skončil dřív než oběd.' : 'Tvůj první pracovní den skončil dřív než pracovní doba.') + ' Do vitríny v IT nepřibylo nic, do osobního spisu v HR přibyla jedna velmi dlouhá poznámka. Kája prý sázku prohrál.',
         stats: [`Karma: ${karma}`, 'Report: ✘ chybí', 'Zaměstnanecká karta: odevzdána', 'Konec hry – zkus to znovu a slušněji (nebo aspoň šikovněji).'],
         final: true,
       };
@@ -1512,6 +1982,9 @@ const GAME_DATA = {
     else if (q === 1) text = 'Report jsi nestihl. Zítra tě čeká „zpětná vazba“ na kožené pohovce.';
     else if (g.f('onboarded')) text = 'Za šéfem jsi ani nezašel. Odvážné. Velmi odvážné.';
     else text = 'Nevyplnil jsi ani vstupní dotazník. Oficiálně jsi tu dnes vůbec nebyl.';
+    // sova, která vydrží do noci, si u Ludmily šplhne
+    const overtime = g.perk('sova') && g.hour >= 19.5;
+    if (overtime && g.f('overtime_day') !== g.day) { g.set('overtime_day', g.day); g.add('karma'); g.relAdd('ludmila', 1, true); }
     const perks = Object.entries(GAME_DATA.perks).filter(([id]) => g.perk(id)).map(([, p]) => `${p.icon} ${p.name}`).join(', ') || '—';
     return {
       title: `Konec dne ${g.day}`,
@@ -1519,6 +1992,9 @@ const GAME_DATA = {
       stats: [
         `Karma: ${karma}`, q === 2 ? 'Report: ✔ odevzdán' : 'Report: ✘ chybí', `Perky: ${perks}`,
         `Energie: ${Math.round(g.stat('energy'))} · Stres: ${Math.round(g.stat('stress'))}`,
+        `Odchod z práce: ${g.timeStr}`,
+        ...(overtime ? ['Přesčas do noci: paní Zahořklá si to zapsala. Pozitivně. (+1 karma)'] : []),
+        ...(g.f('meet_missed') ? [`Zmeškané porady: ${g.f('meet_missed')} (při třetí si tě předvolá HR)`] : []),
         ...(g.f('it_smoke') ? ['Incident: požární poplach ve sklepě (pachatel neznámý, zatím)'] : []),
         ...(g.f('it_hostile') ? ['IT oddělení: tě nenávidí'] : g.f('bra_deal') ? ['IT oddělení: legenda (ve vitríně je nová trofej)'] : []),
       ],

@@ -22,6 +22,7 @@
       <div id="objectives"></div>
       <div id="room-name"></div>
       <button id="btn-menu" class="icon-btn" title="Menu (Esc)">☰</button>
+      <button id="btn-rel" class="icon-btn" title="Vztahy s kolegy">👥</button>
       <div id="inventory"></div>
       <div id="hint"></div>
     </div>
@@ -40,6 +41,18 @@
       <div id="dlg-log"></div>
       <div id="dlg-choices"></div>
     </div>
+
+    <!-- VZTAHY S NPC -->
+    <div id="rel" class="overlay hidden" onclick="if (event.target === this) Rel.close()">
+      <div class="rel-panel">
+        <div class="rel-head"><b>EVIDENCE MEZILIDSKÝCH VZTAHŮ</b><span>formulář V-7 · důvěrné · HR</span></div>
+        <div id="rel-list"></div>
+        <div class="rel-foot"><span id="rel-sum"></span><button class="lift-small" onclick="Rel.close()">Zavřít (Esc)</button></div>
+      </div>
+    </div>
+
+    <!-- MONITOR POČÍTAČE -->
+    <div id="desktop" class="hidden"></div>
 
     <!-- OVLÁDACÍ PANEL VÝTAHU -->
     <div id="lift" class="overlay hidden" onclick="if (event.target === this) Lift.close()">
@@ -151,5 +164,6 @@
   <script src="js/audio.js"></script>
   <script src="js/data.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/apps.js"></script>
 </body>
 </html>
