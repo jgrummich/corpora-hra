@@ -50,12 +50,13 @@ const Rel = {
 //  POČÍTAČ – monitor přes celou obrazovku
 // ---------------------------------------------------------------------
 const Desk = {
-  id: null, pc: null, obj: null, logged: false, win: null, folder: 'inbox', sel: -1, msg: '', compose: null,
+  id: null, pc: null, obj: null, logged: false, win: null, folder: 'inbox', sel: -1, msg: '', compose: null, alert: null,
   open(id, obj) {
     const pc = D.pcs[id];
     if (!pc) { console.warn('Neznámý počítač', id); return; }
     this.user = U.val(pc.user, api) || 'Uživatel';
-    Object.assign(this, { id, pc, obj, logged: !!G.state.flags['login_' + id], win: null, folder: 'inbox', sel: -1, msg: '', compose: null });
+    Object.assign(this, { id, pc, obj, logged: !!G.state.flags['login_' + id], win: null, folder: 'inbox', sel: -1, msg: '', compose: null, alert: null });
+    if (pc.onOpen) pc.onOpen(api);
     G.mode = 'desktop';
     G.player.stop();
     G.bubbles.clear();
@@ -103,13 +104,18 @@ const Desk = {
         <div class="dk-icons">${icons.map((i) => `<button class="dk-icon" data-dk="icon" data-k="${i.key}"><span>${i.icon}</span>${esc(i.label)}</button>`).join('')}</div>
         ${this.win ? this.window() : ''}
         ${this.compose ? this.composeBox() : ''}
+        ${this.alert ? `<div class="dk-modal"><div class="dk-win dk-compose dk-alert">
+          <div class="dk-title"><span>${esc(this.alert.title || 'Informace')}</span></div>
+          <p>${esc(this.alert.text).replace(/\n/g, '<br>')}</p>
+          <button class="dk-btn" data-dk="alertok">OK</button>
+        </div></div>` : ''}
       </div>
       <div class="dk-taskbar">
         <button class="dk-start" data-dk="start">⊞ Start</button>
         <span class="dk-task">${this.win ? esc({ outlook: 'Outlook', files: 'Dokumenty', trash: 'Koš' }[this.win]) : ''}</span>
         <span class="dk-spacer"></span>
         <span class="dk-who">${esc(this.user || '')}</span>
-        <button class="dk-tb" data-dk="logout">Odhlásit</button>
+        ${pc.stay ? '' : '<button class="dk-tb" data-dk="logout">Odhlásit</button>'}
         <button class="dk-tb" data-dk="close">Odejít (Esc)</button>
         <span class="dk-clock">${api.timeStr}</span>
       </div>`;
@@ -169,10 +175,19 @@ const Desk = {
         if (ic.extra) {
           const x = ic.extra;
           if (x.dialog) { const obj = this.obj; this.close(); Dialog.start(x.dialog[0], obj, x.dialog[1]); return; }
+          // okno se zprávou: { title, text, then(g), close } – close zavře monitor dřív, než se zavolá then
+          if (x.alert) { this.alert = U.val(x.alert, api); break; }
           if (x.do) x.do(api);
           break;
         }
         this.win = ic.key; this.sel = -1; this.folder = 'inbox';
+        break;
+      }
+      case 'alertok': {
+        const a = this.alert;
+        this.alert = null;
+        if (a && a.close) this.close();
+        if (a && a.then) a.then(api);
         break;
       }
       case 'winclose': this.win = null; break;

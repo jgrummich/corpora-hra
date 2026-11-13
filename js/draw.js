@@ -825,13 +825,20 @@ const Draw = (() => {
         box(c, L - 8, top - 8, w + 16, h + 8, '#56616d', 3);
         box(c, L, top, w, h, '#cfd8e2');                       // zadní stěna meetingovky
         box(c, L, y - 46, w, 46, '#9aa7b5');                   // podlaha
-        box(c, L + w * 0.62, top + 26, 70, 96, '#ffffff', 2);  // flipchart
-        line(c, L + w * 0.62 + 10, top + 100, L + w * 0.62 + 60, top + 50, '#c0392b', 2);
-        box(c, L + 30, top + 18, 120, 64, '#1d2733', 3);       // obrazovka videokonference
-        text(c, 'Připojování…', L + 90, top + 50, 9, '#7fd3ff', 'center', 600);
-        const party = U.val(o.party, g), people = g.npcsIn(o.shows);
-        // stůl
-        box(c, L + w * 0.2, y - 70, w * 0.5, 14, '#7a5236', 3); box(c, L + w * 0.24, y - 56, 8, 40, '#5b3a24'); box(c, L + w * 0.64, y - 56, 8, 40, '#5b3a24');
+        const party = U.val(o.party, g), people = g.npcsIn(o.shows), booth = o.interior === 'booth';
+        if (booth) {                                           // kukaň vedoucího: stůl s monitorem, diplom, tabule
+          box(c, L + w * 0.62, top + 24, 96, 60, '#ffffff', 2); text(c, 'FEEDBACK', L + w * 0.62 + 48, top + 38, 9, '#c0392b', 'center', 800);
+          box(c, L + 40, top + 22, 50, 40, '#fbf6e6', 2); circ(c, L + 80, top + 54, 5, '#c0392b');
+          box(c, L + w * 0.3, y - 66, w * 0.34, 12, '#7a5236', 3); box(c, L + w * 0.32, y - 54, 8, 38, '#5b3a24'); box(c, L + w * 0.6, y - 54, 8, 38, '#5b3a24');
+          box(c, L + w * 0.44, y - 96, 46, 30, '#25282e', 3); box(c, L + w * 0.44 + 3, y - 93, 40, 24, '#2e7d32', 2);
+        } else {
+          box(c, L + w * 0.62, top + 26, 70, 96, '#ffffff', 2);  // flipchart
+          line(c, L + w * 0.62 + 10, top + 100, L + w * 0.62 + 60, top + 50, '#c0392b', 2);
+          box(c, L + 30, top + 18, 120, 64, '#1d2733', 3);       // obrazovka videokonference
+          text(c, 'Připojování…', L + 90, top + 50, 9, '#7fd3ff', 'center', 600);
+          // stůl
+          box(c, L + w * 0.2, y - 70, w * 0.5, 14, '#7a5236', 3); box(c, L + w * 0.24, y - 56, 8, 40, '#5b3a24'); box(c, L + w * 0.64, y - 56, 8, 40, '#5b3a24');
+        }
         c.save(); c.beginPath(); c.rect(L, top, w, h); c.clip();
         people.forEach((a, i) => {
           const px = L + 50 + ((a.x || 0) / (o.roomW || 1280)) * (w - 100);
@@ -849,6 +856,8 @@ const Draw = (() => {
           box(c, L + ((i * 97) % w), top + k * h, 5, 3, ['#e74c3c', '#f1c40f', '#3498db', '#2ecc71'][i % 4]);
         }
         c.restore();
+        // zatažené žaluzie – dovnitř není vidět
+        if (U.val(o.blinds, g)) for (let by = top; by < y; by += 11) { box(c, L, by, w, 9, '#e9e6dc'); box(c, L, by + 8, w, 2, '#b9b5a8'); }
         // sklo: odlesky a příčky
         box(c, L, top, w, h, 'rgba(170,215,240,0.22)');
         c.fillStyle = 'rgba(255,255,255,0.16)';

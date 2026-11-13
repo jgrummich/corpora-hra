@@ -59,6 +59,10 @@ web/
 
 Ve všech funkcích máš k dispozici API `g`: flagy (`g.f`, `g.set`, `g.add`), inventář (`g.has`, `g.give`, `g.take`), perky (`g.perk`, `g.addPerk`), staty (`g.stat`, `g.mod`, `g.setStat`), čas (`g.hour`, `g.advance`), `g.goto`, `g.name` (jméno hráče), `g.company`, `g.say`, `g.toast` a `g.endDay`.
 
+**Přístup kartou**: `floorAccess(g, room)` vrací `true`, nebo text s důvodem, proč výtah do patra nepustí (bez ohlášení na recepci nikam, bez karty jen na personální, vedení až na pozvání). Dveře se zamykají přes `locked`.
+
+**Začátek hry a quest Zaškolení**: stav drží flagy `q_onb` (1 běží, 2 hotovo), `know_pass`, `gossip_franta` a `snitched`. Dialogy jsou `dusan`, `franta`, `gossip`, `dusan_call` a `dusan_yell`. Uzel dialogu může mít `next` jako funkci a přes `g.npcPlace` / `g.npcResume` si může zavolat do místnosti další postavu. Ikona na ploše počítače může otevřít okno se zprávou (`alert: { title, text, then, close }`).
+
 **Pracovní den a porady**: rozvrh postavy skládá `workday({ day, meet, party, leave })`. První položka `day` je příchod, `meet` je místo v zasedačce ve dny porad, `leave` odchod domů (místnost `home` = mimo budovu). Texty porad jsou v `MEETINGS`, vyhodnocení v `meetingTick`, hráčovu pracovní dobu určují `startHour` a `dayEnd`.
 
 **Vztahy**: `g.rel('id')` vrací 1–5, `g.relAdd('id', +1)` vztah změní a ukáže oznámení.
@@ -72,14 +76,14 @@ Ve všech funkcích máš k dispozici API `g`: flagy (`g.f`, `g.set`, `g.add`), 
 Převzato z Godot verze (`Corpora`) a z prototypu `Corpora_poc`, pak rozšířeno.
 
 - herní čas 8:00–17:00 (délka dne v nastavení) a konec dne se shrnutím
-- kamera sleduje hráče v širokých místnostech (open space má 2560 px)
+- kamera sleduje hráče v širokých místnostech (front office má 3160 px)
 - y-sorting postav a nábytku a zmenšování postav do hloubky
 - pathfinding s obcházením nábytku
 - NPC s denním rozvrhem (Kreativka se přesouvá každou hodinu jako v původní verzi)
 - dialogové okno: konverzace vlevo, volby vpravo, portrét mluvčího
 - inventář, úkoly, karma, ukládání do `localStorage` (automaticky i ručně)
 - *z Corpora_poc:* zadání jména hráče, firma Corpora a.s., HR Ludmila Zahořklá se vstupním dotazníkem, perky Ranní ptáče / Sova a Kuřák / Nekuřák, postupné vypisování textu, vývojářská konzole a lokace podle dokumentace (personální oddělení s blikajícími zářivkami, kávovarem „jen pro HR“, nástěnkou, šuplíkem s čokoládou a starým počítačem s archivem; kuřárna za budovou)
-- šest podlaží propojených výtahem s ovládacím panelem: 4 vedení, 3 zasedací patro s prosklenou meetingovkou, −1 suterén (chodba před IT, IT oddělení, úklidová komora), P přízemí (recepce se zdí zaměstnanců měsíce, kuřárna, servisní ulička), 1 personální, 2 marketing (chodba, open space, kuchyňka), 3 vedení (předsíň s asistentkou, kancelář ředitele)
+- šest podlaží propojených výtahem s ovládacím panelem: 4 vedení, 3 zasedací patro s prosklenou meetingovkou, −1 suterén (chodba před IT, IT oddělení, úklidová komora), P přízemí (recepce se zdí zaměstnanců měsíce, kuřárna, servisní ulička), 1 personální, 2 front office (kancelář, kukaň vedoucího, chodba ke kuchyňce), 3 vedení (předsíň s asistentkou, kancelář ředitele)
 - IT quest podle původního nápadu: helpdesk s hlasovým automatem, IT ve sklepě se skenerem obličeje, dvě cesty dovnitř (fotka šéfa IT, nebo kouř z kartonu ve vyústění ventilační šachty) a několik způsobů opravy (ticket + kafe, Kájova „protislužba“, nahlášení na HR, nebo vyhazov)
 - konec hry: `onDayEnd` může vrátit `final: true` (např. vyhazov), pak se nenabízí další den a uložená hra se smaže
 - zvuk bez jediného souboru: všechno se syntetizuje přes Web Audio API (šum, oscilátory, filtry). Hlasitost a vypnutí zvuku jsou v nastavení. Zvuk se spustí po prvním kliknutí, dřív ho prohlížeč nepovolí.

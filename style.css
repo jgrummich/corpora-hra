@@ -190,3 +190,9 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 .dk-compose { left: 300px; right: 300px; top: 150px; bottom: auto; padding-bottom: 14px; }
 .dk-compose p { margin: 12px 14px 4px; font-size: 14px; }
 .dk-compose .dk-btn { margin: 8px 14px 0; width: calc(100% - 28px); }
+
+/* ---------- výtah: patra, kam karta nepustí ---------- */
+.lift-floor.locked { opacity: .55; }
+.lift-floor.locked .lift-btn { background: radial-gradient(circle at 35% 30%, #d9d9d9, #8a8f96 70%); font-size: 18px; }
+.dk-alert p { font-size: 16px; margin: 18px 16px 6px; }
+.dk-alert .dk-btn { width: auto; align-self: flex-end; margin: 10px 16px 0; padding: 8px 28px; }

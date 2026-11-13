@@ -355,6 +355,10 @@ const Sound = (() => {
       '4711'.split('').forEach((k, i) => dtmf(k, t + 0.7 + i * 0.16));
       for (let i = 0; i < 2; i++) tone(master, { t: t + 1.6 + i * 1.3, f: 425, a: 0.02, d: 0.75, v: 0.045 });
     },
+    ring() {                       // zvonění pevné linky
+      const t = ctx.currentTime;
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 10; i++) tone(master, { t: t + r * 0.9 + i * 0.05, f: i % 2 ? 1150 : 1450, type: 'square', a: 0.003, d: 0.04, v: 0.035 });
+    },
     hold() {                       // znělka čekací smyčky
       const t = ctx.currentTime;
       [72, 76, 79, 84, 79].forEach((n, i) => tone(master, { t: t + i * 0.22, f: midi(n), d: 0.5, v: 0.05 }));

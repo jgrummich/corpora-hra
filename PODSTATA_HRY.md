@@ -4,7 +4,7 @@
 
 ## O co jde
 
-Hráč je **nový junior marketér** a právě nastupuje do korporátu Corpora a.s. Možná o týden dřív, než měl. První den začíná v 8:00, report má termín v 17:00 a čas běží pořád dál. Po prvním dni hra pokračuje dalšími pracovními dny (víkendy se přeskakují) s poradami a běžným provozem firmy. Hráč chodí po budově, mluví s kolegy, používá předměty a snaží se dotáhnout jediný úkol: **odevzdat řediteli čtvrtletní report**.
+Hráč je **nováček na front office** a právě nastupuje do korporátu Corpora a.s. Možná o týden dřív, než měl. Nikdo mu neřekne, co je jeho práce: šéf deleguje, kolega, který ho má zaškolit, nemá čas, a počítač chce heslo, které nikdo nezná. První den začíná v 8:00, report má termín v 17:00 a čas běží pořád dál. Po prvním dni hra pokračuje dalšími pracovními dny (víkendy se přeskakují) s poradami a běžným provozem firmy. Hráč chodí po budově, mluví s kolegy, používá předměty a snaží se dotáhnout jediný úkol: **odevzdat řediteli čtvrtletní report**.
 
 Hlavní úkol je jednoduchý, ale korporátní realita mu staví do cesty jednu absurdní překážku za druhou. Počítač ukáže modrou smrt, helpdesk je hlasový automat z pekla a IT sedí ve sklepě za dveřmi s obličejovým skenerem a vysavačem s „minou“. Ajťáci se hráči vysmějí, nahoru nejdou a jeden z nich chce za opravu podprsenku asistentky ředitele. Pak se ještě zasekne tiskárna v zásobníku, který neexistuje. Každou překážku řeší kolega, který má zase svou vlastní podmínku. Většina překážek má víc řešení: poctivé, vychytralé, nebo nemorální. A jedno řešení vede rovnou k vyhazovu.
 
@@ -33,7 +33,7 @@ Hra nemá žádné zvukové soubory, všechno se generuje v prohlížeči. Každ
 - **chodba před IT:** hučící ventilace s rachotícím plechem a **robotický vysavač**, jehož motor se ozývá vlevo nebo vpravo podle toho, kde zrovna jede, a bouchne, když se otočí. K tomu brum zářivek.
 - **IT oddělení:** ventilátory serverů, pískání a cvakání disků.
 - **kancelář ředitele:** ťuknutí holí, kutálení míčku po umělé trávě a občas cinknutí v jamce, přesně podle toho, co se děje na obrazovce.
-- **další místnosti:** venku vítr, provoz a ptáci; v uličce fukar z šachty; v úklidové komoře kapající trubky s ozvěnou; v open spacu kolegové ťukající do klávesnic; na HR praskající zářivky; v kuchyňce lednice; na chodbě automat.
+- **další místnosti:** venku vítr, provoz a ptáci; v uličce fukar z šachty; v úklidové komoře kapající trubky s ozvěnou; na front office kolegové ťukající do klávesnic; na HR praskající zářivky; v kuchyňce lednice; na chodbě automat.
 - **efekty:** dveře, gong výtahu, telefon (oznamovací tón, vytáčení, tóny kláves při každé volbě v automatu, čekací znělka, zavěšení a obsazovací tón), skener (pípnutí ano/ne), požární poplach po zapálení kartonu a zvuk při získání předmětu.
 
 ---
@@ -65,7 +65,8 @@ Budova má šest podlaží propojených **výtahem**. Po kliknutí na výtah se 
 ```
 4. PATRO   Předsíň ředitele (výtah) ── Kancelář ředitele                      VEDENÍ
 3. PATRO   Chodba (výtah) ══ sklo ══ Zasedací místnost                         PORADY
-2. PATRO   Open space ── Chodba (výtah) ── Kuchyňka                           MARKETING
+2. PATRO   Front office (výtah) ── Kukaň vedoucího                             FRONT OFFICE
+                └── Chodba ── Kuchyňka
 1. PATRO   Personální oddělení (výtah)                                        HR
 PŘÍZEMÍ    Recepce (výtah) ── zadní dveře ── Kuřárna ── branka „za budovu“ ── Servisní ulička
 −1 SUTERÉN Chodba před IT (výtah) ── IT oddělení
@@ -111,22 +112,26 @@ Béžové stěny, šedý koberec a **blikající zářivky**. Kancelář jako z 
 - *Nástěnka:* oznámení o povinném teambuildingu, hledaná sešívačka a týdenní menu („zdravá středa“).
 - *Certifikát ISO 9001* z roku 1998, plakát „KVALITA je naše priorita (1994)“ a prázdný stůl pro kolegu, který nenastoupil od roku 2021.
 
-### 2. patro – marketing
+### 2. patro – front office
 
-**Chodba**
-Zleva doprava: dveře do open spacu, výtah, automat, dveře do **kuchyňky** a nástěnka.
-- *Automat na sladkosti:* tyčinka se zasekne, po třech ranách vypadnou dvě. Když automatem zatřeseš, vypadne lísteček „Vidím tě. — Údržba“.
-- *Lavička u výtahu:* „Čeká se tu na výtah, na zpětnou vazbu a na důchod.“
-- *Nástěnka:* „Myčku vyndává ten, kdo ji naposledy viděl plnou.“ Zatím ji nikdo plnou neviděl.
-
-**Marketing – open space**
-Široká kancelář (posouvá se kamera) a hráčovo pracoviště.
-- *Tvůj počítač:* na začátku modrá obrazovka („Kontaktujte IT. IT nekontaktujte.“). Restart nepomůže, kopnutí uleví jen hráči a na rámečku je lísteček s číslem na helpdesk. Po opravě se na něm píše report, čtou e-maily, hraje solitaire nebo objednávají květiny z e-shopu.
+**Front office**
+Výtah ústí přímo sem. Široká kancelář plná lidí (posouvá se kamera) a hráčovo pracoviště. Zleva doprava: hráčův stůl, výtah, tiskárna, stoly kolegů, dveře na chodbu ke kuchyňce a úplně vpravo **prosklená kukaň vedoucího** se žaluziemi a dveřmi.
+- *Tvůj počítač:* chce heslo, které hráč nezná. Výchozí heslo nováčků je „lopata“. Po prvním přihlášení už heslo nechce. Na ploše je soubor **onboarding.mp4**. Poté, co ředitel zadá report, dostane počítač modrou smrt („Kontaktujte IT. IT nekontaktujte.“).
 - *Pevná linka* na stole vedle monitoru: samostatný předmět, kterého si hráč musí všimnout. Rychlá volba: 1 IT helpdesk, 2 květinářství, 3 pizzerie („doručujeme jen do suterénu, máme tam stálé zákazníky“).
+- *Kukaň vedoucího:* přes sklo je vidět Dušan, jak se tváří zaneprázdněně. Když ho hráč otravuje, zatáhne na hodinu žaluzie.
+- *Stoly kolegů:* Franta (proteinový šejkr a diář plný „schůzek s klienty“), Jitka, Radim, Šárka, Zdeněk a Bára. Každý stůl má počítač s vlastním heslem.
 - *Tiskárna:* bliká, zasekává se a „tiskne jen tehdy, když se nedíváš“.
-- *Flipchart* s Q3 cíli, *tabule* „SPRINT 47 – DEADLINE: VČERA“, stůl Kreativky (14 odstínů béžové), opuštěný stůl Ajťáka („Jsem ve sklepě. Tam se taky neptej.“), *server* PROD-01.
+- *Flipchart* s Q3 cíli, *tabule* „SPRINT 47 – DEADLINE: VČERA“, opuštěný stůl Ajťáka („Jsem ve sklepě. Tam se taky neptej.“), *server* PROD-01.
 - *Barel s vodou* a *firemní fíkus Bohouš*, který žíznivě vadne.
 - *Gauč:* krátký odpočinek, „nikdo si nevšiml. Doufáš.“
+
+**Kukaň vedoucího front office**
+Dušanova prosklená kancelář. Diplom „Manažer roku“ (nominace: Dušan, porota: Dušan), tabule „FEEDBACK: 1. dávat, 2. dávat víc, 3. viz bod 1“, plakát „DELEGUJ – kdo deleguje, nechybuje“, pohovka na „growth session“ a telefon, který zvoní vždycky přesně ve chvíli, kdy po Dušanovi někdo něco chce.
+
+**Chodba ke kuchyňce**
+Vchází se do ní z front office. Je tu automat, lavička, nástěnka a dveře do **kuchyňky**.
+- *Automat na sladkosti:* tyčinka se zasekne, po třech ranách vypadnou dvě. Když automatem zatřeseš, vypadne lísteček „Vidím tě. — Údržba“.
+- *Nástěnka:* „Myčku vyndává ten, kdo ji naposledy viděl plnou.“ Zatím ji nikdo plnou neviděl.
 
 **Kuchyňka** (vstup z chodby)
 - *Myčka* s hrnkem „Nejlepší zaměstnanec“, *kávovar* (espresso s sebou nebo na místě, „cappuccino bez mléka“), *lednice* s výhrůžným lístečkem, *mikrovlnka* a firemní ovoce.
@@ -178,7 +183,7 @@ Regály s čisticími prostředky, kbelík s mopem, „který je starší než v
 ## Postavy
 
 ### Hráč
-**Junior marketér**, jméno si hráč zadá sám (výchozí *José Ernando*). Je to obyčejný člověk v neobyčejně absurdní firmě a své okolí komentuje s ironickým nadhledem.
+**Nováček na front office**, jméno si hráč zadá sám (výchozí *José Ernando*). Je to obyčejný člověk v neobyčejně absurdní firmě a své okolí komentuje s ironickým nadhledem.
 
 ### Ludmila Zahořklá – HR recruiter
 Kolem padesáti, unavená, byrokratická a sarkastická. Ve firmě je 27 let a „přežila čtyři ředitele, tři fúze a jednu digitální transformaci“. Vede vstupní dotazník.
@@ -188,6 +193,15 @@ Kolem padesáti, unavená, byrokratická a sarkastická. Ve firmě je 27 let a �
 
 ### Recepční Dana
 Milá, trochu ironická a „monitoruje vstupní prostory“. Na recepci je 12 let a „ještě se rozkoukává“. Nováčka pošle na personální a později dává rady (kde je ředitel, kuchyňka, kuřárna). Ranního ptáčete se zeptá, jestli je taky ranní.
+
+### Dušan – vedoucí front office
+Hráčův přímý nadřízený. Arogantní, sebejistý a vůbec netuší, co firma dělá, ale považuje se za skvělého manažera. „Dává zpětnou vazbu, briefinguje a menežuje.“ Mluví falešně familiérně („Jsme jedna velká rodina. Rodina, která dodává value.“) a všechno deleguje („Deleguju, tedy jsem.“). Vede porady. Když po něm někdo něco chce, zazvoní mu telefon a zatáhne žaluzie. Na páteční poradu vedení zvaný není, ale postává u skla a tváří se, že čeká na vhodný moment.
+
+### Franta – senior specialista front office
+Má hráče zaškolit, ale nemá z toho nic, tak to neudělá („Čas jsou peníze, kámo.“). Dvakrát denně má „schůzku s klientem“, ve skutečnosti chodí do fitka naproti, proto bývá mezi desátou a půl dvanáctou a mezi druhou a půl čtvrtou pryč. Na lichotku o postavě roztaje.
+
+### Kolegové z front office: Jitka, Radim, Šárka, Zdeněk
+Nikdo z nich hráče nezaškolí, každý má svůj důvod. Jitka „má hovor“ (na lince nikdo není). Radim dělá uzávěrku za březen, která mu nesedí o tři koruny. Šárka je tu „taky nová“, čtvrtým rokem, a pořád čeká, až ji Franta zaškolí. Zdeňkovi schvalují popis pracovní pozice od roku 2011, takže zaškolení „není jeho agenda“.
 
 ### Ředitel Vrána
 Šéf se svou vlastní logikou. Mluví v buzzwordech („Synergie!“), chce, aby v reportu „všechno rostlo, i to, co klesá“, hraje golf („to je taky networking“), v kanceláři minigolf („Každý pat je rozhodnutí. Každá jamka je kvartál.“) a cizí práci si přivlastňuje. Na stížnost na nefunkční počítač (nabízí se, až když ji hráč opravdu zažil) odpoví „Co jsem právě říkal? Synergie!“. Reporty nečte, kouká jen na barvy grafů.
@@ -223,16 +237,42 @@ Starý harcovník, který „pracuje tu od dob státní tiskárny“ a tiskárny
 
 ## Questy
 
-### Hlavní linka: „První den“
+### Začátek: recepce, HR, front office
 
-1. **Ohlas se na recepci.** Dana tě pošle na personální.
-2. **Vstupní dotazník u Ludmily** (1. patro). Výběr perků, získáš zaměstnaneckou kartu.
-3. **Ohlas se u ředitele** (4. patro, vedení). Bez dotazníku pro něj „neexistuješ“. Pak zadá **čtvrtletní report do 17:00**.
-4. **Rozchoď počítač** – IT řetězec (viz níže).
-5. **Napiš report** (1 h, s archivem z HR jen 20 min, s nepřátelským IT o 20 min víc).
-6. **Vytiskni ho.** Tiskárna se zasekne v „zásobníku C“, takže je potřeba najít údržbáře Nováka.
-7. **Vyzvedni report** („ještě teplý, voní tonerem a úspěchem“).
-8. **Odevzdej ho řediteli.** Hotovo, a můžeš jít domů hlavním vchodem.
+1. **Ohlas se na recepci.** Dokud to hráč neudělá, nikam ho nepustí: výtah má mrtvá tlačítka a u zadních dveří na něj Dana zavolá. Dana zjistí, že nováček nemá kartičku, a odblokuje mu výtah jen do 1. patra.
+2. **Vstupní pohovor u Ludmily** (1. patro). Výběr perků a zaměstnanecká karta. Karta pustí výtahem jen do některých pater: vedení ve 4. patře je „pouze na pozvání“. Ludmila pošle hráče za vedoucím na front office.
+3. **Seznam se s Dušanem** (2. patro, kukaň vpravo). Dušan hráče falešně srdečně přivítá, vysvětlí, kdy jsou porady, zavolá si Frantu a přikáže mu nováčka zaškolit. Franta řekne: „Běž si sednout na svoje místo, já za tebou dojdu.“
+
+### Quest „Zaškolení“
+
+Hráč si sedne k počítači, ten chce heslo a Franta nepřijde. Co se dá zkusit:
+- **Franta** odpovídá vyhýbavě („Prostě děláš front office. To se poddá.“). Když hráč naléhá, řekne to narovinu: nic z toho nemá a jen mu to sežere čas.
+- **Kolegové** mají výmluvy (viz postavy).
+- **Dušan:** jakmile hráč začne vysvětlovat, zazvoní mu telefon, vyhodí ho zpátky na front a zatáhne žaluzie.
+- **HR:** Ludmila se rozčílí na celý front office, „eskaluje to“ a napíše Dušanovi e-mail. Nestane se nic, jen se o stupeň zhorší vztah s Dušanem.
+- **Kdokoli v budově:** dokud quest běží, dá se každého zeptat, o čem ta práce vlastně je. Odpovědi jsou vyhýbavé: o hodnotách, o spokojenosti zákazníků, o profitu, „o bordelu“ (Božena), „o ticketech“ (Ondra).
+
+**Drby.** Nekuřák je vyslechne při prvním vstupu do kuchyňky, kuřák při prvním vstupu do kuřárny: dvě paní z účtárny proberou ředitele, Dušana a hlavně to, že **Franta schůzky s klienty finguje a chodí místo nich do fitka**. S tím se dá naložit čtyřmi způsoby:
+- **Napráskat to na HR:** „Já to věděla! No jasný, přece by nezhubnul jen tak.“ Vztah s Ludmilou vyletí na maximum, se všemi na front office včetně Franty spadne na minimum. Franta pak hráče zaškolí, protože musí.
+- **Napráskat to Dušanovi:** vztah s Frantou spadne na minimum, s Dušanem se o stupeň zlepší („To je ownership.“). Franta pak hráče zaškolí.
+- **Zalichotit Frantovi** („Ty jsi teda vymakanej.“): vztah s Frantou se o stupeň zlepší a Franta všechno prozradí sám.
+- **Říct mu, že o fitku víš:** Franta se lekne a prozradí totéž, ale vztah s ním spadne na minimum.
+
+Ve všech případech se hráč dozví, že IT dává nováčkům výchozí heslo **„lopata“** a že na ploše je onboardingové video. Přihlásí se (od té chvíle už počítač heslo nechce) a spustí **onboarding.mp4**: „Školení o BOZP a požární bezpečnosti trvalo 2 hodiny.“ Herní čas se o dvě hodiny posune a quest končí.
+
+**Když to hráč nestihne:** quest pokračuje další den, jen se každé ráno zvedne stres o 5 z 10. Čtvrtý den ráno si hráče zavolá Dušan, seřve ho, že nic nedělá a proč dávno něco neřekl (vztah −2), a heslo mu řekne sám.
+
+### Quest „Report“
+
+Hned po zaškolení zazvoní hráči na stole telefon. Volá Dušan: ředitel Vrána potřebuje report, Dušan na to „nemá kapacitu“, takže to má hráč vyřešit za něj. Tím se hráči odemkne 4. patro.
+
+1. **Zajdi za ředitelem** (4. patro). Zadá čtvrtletní report do 17:00 (při zadání po 13:00 do druhého dne).
+2. **Vrať se k počítači.** Najednou je na něm modrá smrt.
+3. **Rozchoď počítač** – IT řetězec (viz níže).
+4. **Napiš report** (1 h, s archivem z HR jen 20 min, s nepřátelským IT o 20 min víc).
+5. **Vytiskni ho.** Tiskárna se zasekne v „zásobníku C“, takže je potřeba najít údržbáře Nováka.
+6. **Vyzvedni report** („ještě teplý, voní tonerem a úspěchem“).
+7. **Odevzdej ho řediteli.** Hotovo, a můžeš jít domů hlavním vchodem.
 
 ### IT řetězec: modrá smrt
 1. **Modrá obrazovka.** Restart nepomůže a počítač na IT nezavolá. Hráč si musí všimnout **pevné linky** na stole.
@@ -256,17 +296,17 @@ Starý harcovník, který „pracuje tu od dob státní tiskárny“ a tiskárny
    - **Požádat asistentku osobně:** urazí se, zavolá Ludmilu a ta tě **vyhodí**. Konec hry.
 
 ### Porady (od druhého dne)
-- **Kdy:** úterý briefing, středa brainstorming, čtvrtek retrospektiva. Vždy 9:00–10:00 v zasedací místnosti ve 3. patře. Chodí ředitel, Vendula (zapisuje), Ludmila a Bára; IT je „připojeno“ videokonferencí.
-- **Příchod:** kdo je v místnosti před devátou, dostane pochvalu (+karma, lepší vztah s ředitelem). Do 9:10 je to v pořádku. Později −karma a Vendula si to zapíše „s vykřičníkem, dvěma“.
-- **Neúčast:** na počítač přijde e-mail s výtkou. Při druhé neúčasti píše Ludmila. Při třetí si hráče předvolá HR a dostane **výpověď**.
+- **Kdy:** úterý briefing, středa brainstorming, čtvrtek retrospektiva. Vždy 9:00–10:00 v zasedací místnosti ve 3. patře. Vede je Dušan, zapisuje Šárka, chodí celý front office, Ludmila a Bára; IT je „připojeno“ videokonferencí.
+- **Příchod:** kdo je v místnosti před devátou, dostane pochvalu (+karma, lepší vztah s Dušanem). Do 9:10 je to v pořádku. Později −karma a Šárka si to zapíše „s vykřičníkem, dvěma“.
+- **Neúčast:** na počítač přijde od Dušana e-mail se „zpětnou vazbou“. Při druhé neúčasti píše Ludmila. Při třetí si hráče předvolá HR a dostane **výpověď**.
 - **Průběh:** nespouští se dialog, repliky se objevují nad hlavami. Porady jsou o ničem: „Minulý týden jsme udělali velký krok vpřed. Kterým směrem, ukáže až další kvartál.“ – „Inovace inovace. To je inovace na druhou.“ – „Co budeme dělat jinak? Nic. Ale budeme tomu říkat agilně.“
-- **Dotaz na hráče:** zhruba v půlce se ředitel obrátí na hráče (stav reportu, nápad, poučení z incidentu). Hráč může udělat dojem (+karma), zlehčit to (ředitel se urazí, kolegové se zasmějí), nebo to hodit na někoho jiného (Báru, Ludmilu, IT) a udělat si nepřítele.
+- **Dotaz na hráče:** zhruba v půlce se Dušan obrátí na hráče (jak probíhá zaškolení, stav reportu, nápad, poučení z incidentu). Hráč může udělat dojem (+karma), zlehčit to (Dušan se urazí, kolegové se zasmějí), nebo to hodit na někoho jiného (Báru, Ludmilu, IT) a udělat si nepřítele.
 - **Pátek:** porada vyššího managementu. Hráč dovnitř nesmí, dveře jsou zamčené („NERUŠIT, STRATEGIZUJEME“). Přes sklo je vidět, jak se tančí na stole a pije z lahve.
 
 ### Počítače
 - **Cizí počítač** jde otevřít jen tehdy, když majitel není v místnosti. Jinak se ozve („Sáhni na tu klávesnici a přejmenuju ti účet na Sešívačka.“).
 - Otevře se **monitor přes celou obrazovku**: přihlašovací obrazovka s heslem. Každý počítač má jiné heslo; jak je zjistit, určí až jednotlivé questy (pro testování jsou vypsaná ve vývojářské konzoli F2).
-- **Hráčův počítač** se odemyká zaměstnaneckou kartou. Na ploše má navíc ikony Report Q3 (psaní a tisk), Solitaire a květinářství.
+- **Hráčův počítač** chce při prvním přihlášení heslo „lopata“, potom už ne. Na ploše má navíc onboarding.mp4, Report Q3 (psaní a tisk, až po zadání reportu), Solitaire a květinářství.
 - Po přihlášení je vidět **plocha**: Outlook, Dokumenty a Koš. Outlook má doručenou a odeslanou poštu a tlačítko „Napsat e-mail“, kde je většinou jen volba „Nechci nyní psát žádný e-mail“.
 - Obsah počítačů zatím dokresluje postavy: Ludmila si každý rok posílá kytici sama sobě a v koši má koncept výpovědi z roku 1999, ředitel má soubor Strategie.doc s jediným slovem „???“, Mirek nechává AI odpovídat na všechno „zkuste to vypnout a zapnout“.
 

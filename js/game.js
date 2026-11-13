@@ -152,6 +152,10 @@ const api = {
   dialog: (id, npcId, node) => { if (G.mode === 'play') Dialog.start(id, npcId ? G.npcs[npcId] : null, node); },
   /** Doručí hráči e-mail do Outlooku. */
   mail: (m) => { G.state.mails.unshift({ time: `${api.dayName} ${api.timeStr}`, ...m }); UI.toast('📧 Nový e-mail v Outlooku'); },
+  /** Okamžitě přemístí NPC (např. když si ho šéf zavolá do kanceláře během dialogu). */
+  npcPlace: (id, room, x, y) => { const a = G.npcs[id]; if (a) { a.stop(); a.room = room; a.x = x; a.y = y; } },
+  /** Pošle NPC zpátky tam, kde má podle rozvrhu být. */
+  npcResume: (id) => { const a = G.npcs[id]; if (!a) return; const i = schedIndex(a.def, api.hour); a.schedIdx = i; if (i >= 0) npcGo(a, sched(a.def)[i]); },
   /** NPC v dané místnosti (pro kreslení průhledu přes sklo apod.). */
   npcsIn: (room) => Object.values(G.npcs).filter((a) => a.room === room),
   /** Zvukový efekt (viz audio.js). */
@@ -488,10 +492,13 @@ const Lift = {
     list.innerHTML = '';
     for (const f of D.floors) {
       const b = document.createElement('button');
-      b.className = 'lift-floor' + (f.room === here ? ' here' : '');
-      b.innerHTML = `<span class="lift-btn">${f.label}</span><span class="lift-txt"><b>${f.name}</b><small>${f.room === here ? 'Jste zde' : f.desc}</small></span>`;
+      // D.floorAccess(g, room) vrací true, nebo text s důvodem, proč tam karta nepustí
+      const lock = f.room !== here && D.floorAccess ? D.floorAccess(api, f.room) : true;
+      b.className = 'lift-floor' + (f.room === here ? ' here' : '') + (lock !== true ? ' locked' : '');
+      b.innerHTML = `<span class="lift-btn">${lock !== true ? '🔒' : f.label}</span><span class="lift-txt"><b>${f.name}</b><small>${f.room === here ? 'Jste zde' : lock !== true ? 'Nepřístupné' : f.desc}</small></span>`;
       b.onclick = () => {
         Sound.sfx('liftButton');
+        if (lock !== true) { Sound.sfx('scanFail'); this.note(lock); return; }
         if (f.room === here) { this.note(U.val(D.liftSameFloor, api) || 'Tady už jsi.'); return; }
         this.close(true);
         Sound.sfx('ding');
@@ -562,7 +569,7 @@ const Dialog = {
       .map((c, i) => ({ c, k: `${this.id}:${this.nodeId}:${i}` }))
       .filter(({ c, k }) => (!c.if || c.if(api)) && !(c.once && G.state.seen[k]));
     const buttons = list.map(({ c, k }) => ({ text: U.val(c.text, api), fn: () => this.choose(c, k) }));
-    if (node.next) buttons.push({ text: 'Pokračovat…', fn: () => this.goto(node.next) });
+    if (node.next) buttons.push({ text: 'Pokračovat…', fn: () => this.goto(U.val(node.next, api)) });
     else buttons.push({ text: this.exitText(node), fn: () => this.end(), exit: true });
     UI.dialogChoices(buttons);
   },
