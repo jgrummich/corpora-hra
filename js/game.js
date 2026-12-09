@@ -31,6 +31,8 @@ const Settings = {
 // ---------------------------------------------------------------------
 /** Nejmenší měřítko vrstvy ovládání – aby písmo na telefonu zůstalo čitelné. */
 const UI_MIN_SCALE = 0.85;
+/** Velikost postav: u zadní stěny a u spodního okraje obrazu (perspektiva). */
+const ACTOR_SCALE_BACK = 1.3, ACTOR_SCALE_FRONT = 1.6;
 const Mobile = {
   touch: window.matchMedia('(hover: none) and (pointer: coarse)').matches,
   ios: /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
@@ -133,14 +135,14 @@ class Actor {
       if (d <= step) { this.x = p.x; this.y = p.y; step -= d; this.path.shift(); } else { this.x += (dx / d) * step; this.y += (dy / d) * step; step = 0; }
     }
     this.moving = true;
-    this.walk += (dt * this.speed) / 14;
+    this.walk += (dt * this.speed) / (14 * this.scale());
     if (!this.path.length) {
       this.moving = false;
       const cb = this.onArrive; this.onArrive = null;
       if (cb) cb();
     }
   }
-  scale() { const r = Rooms[this.room]; return 0.84 + 0.26 * U.clamp((this.y - r.floorTop) / (VIEW_H - r.floorTop), 0, 1); }
+  scale() { const r = Rooms[this.room]; return ACTOR_SCALE_BACK + (ACTOR_SCALE_FRONT - ACTOR_SCALE_BACK) * U.clamp((this.y - r.floorTop) / (VIEW_H - r.floorTop), 0, 1); }
   hitRect() { const s = this.scale(); return { x: this.x - 24 * s, y: this.y - 128 * s, w: 48 * s, h: 130 * s }; }
 }
 
@@ -414,7 +416,7 @@ function approachNpc(n) {
   const grid = Rooms[n.room].grid, p = G.player;
   const tf = n.def.talkFrom; // volitelné: odkud se s NPC mluví (posun vůči NPC)
   if (tf) return grid.nearest(n.x + tf.dx, n.y + tf.dy);
-  const c = [[-58, 6], [58, 6], [0, 62], [-56, 50], [56, 50], [-80, 0], [80, 0]]
+  const c = [[-80, 6], [80, 6], [0, 80], [-76, 60], [76, 60], [-108, 0], [108, 0]]
     .map(([dx, dy]) => ({ x: n.x + dx, y: n.y + dy }))
     .filter((q) => grid.isWalkable(q.x, q.y));
   if (!c.length) return grid.nearest(n.x, n.y + 62);
@@ -449,7 +451,7 @@ function arrive(h, tries) {
   if (h.kind === 'npc') {
     const n = h.ref;
     if (n.room !== p.room) return;
-    if (U.dist(p.x, p.y, n.x, n.y) > 150) { if (tries < 3) interact(h, tries + 1); return; }
+    if (U.dist(p.x, p.y, n.x, n.y) > 190) { if (tries < 3) interact(h, tries + 1); return; }
     p.facing = n.x > p.x ? 1 : -1;
     n.facing = -p.facing;
     Dialog.start(n.def.dialog, n);

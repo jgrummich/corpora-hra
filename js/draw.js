@@ -826,21 +826,30 @@ const Draw = (() => {
         box(c, L, top, w, h, '#cfd8e2');                       // zadní stěna meetingovky
         box(c, L, y - 46, w, 46, '#9aa7b5');                   // podlaha
         const party = U.val(o.party, g), people = g.npcsIn(o.shows), booth = o.interior === 'booth';
-        if (booth) {                                           // kukaň vedoucího: stůl s monitorem, diplom, tabule
+        // výzdoba na zadní stěně (za lidmi)
+        if (booth) {
           box(c, L + w * 0.62, top + 24, 96, 60, '#ffffff', 2); text(c, 'FEEDBACK', L + w * 0.62 + 48, top + 38, 9, '#c0392b', 'center', 800);
           box(c, L + 40, top + 22, 50, 40, '#fbf6e6', 2); circ(c, L + 80, top + 54, 5, '#c0392b');
-          box(c, L + w * 0.3, y - 66, w * 0.34, 12, '#7a5236', 3); box(c, L + w * 0.32, y - 54, 8, 38, '#5b3a24'); box(c, L + w * 0.6, y - 54, 8, 38, '#5b3a24');
-          box(c, L + w * 0.44, y - 96, 46, 30, '#25282e', 3); box(c, L + w * 0.44 + 3, y - 93, 40, 24, '#2e7d32', 2);
         } else {
           box(c, L + w * 0.62, top + 26, 70, 96, '#ffffff', 2);  // flipchart
           line(c, L + w * 0.62 + 10, top + 100, L + w * 0.62 + 60, top + 50, '#c0392b', 2);
           box(c, L + 30, top + 18, 120, 64, '#1d2733', 3);       // obrazovka videokonference
           text(c, 'Připojování…', L + 90, top + 50, 9, '#7fd3ff', 'center', 600);
-          // stůl
-          box(c, L + w * 0.2, y - 70, w * 0.5, 14, '#7a5236', 3); box(c, L + w * 0.24, y - 56, 8, 40, '#5b3a24'); box(c, L + w * 0.64, y - 56, 8, 40, '#5b3a24');
         }
+        // nábytek se kreslí přes lidi, takže sedí za stolem (stůl je zakryje od pasu dolů)
+        const furniture = () => {
+          if (booth) {
+            box(c, L + w * 0.28, y - 66, w * 0.4, 12, '#7a5236', 3); box(c, L + w * 0.3, y - 54, 8, 38, '#5b3a24'); box(c, L + w * 0.64, y - 54, 8, 38, '#5b3a24');
+            box(c, L + w * 0.3 + 4, y - 54, w * 0.34, 34, '#6b4a30', 2);                              // čelo stolu
+            box(c, L + w * 0.36, y - 102, 52, 36, '#25282e', 3); box(c, L + w * 0.36 + 3, y - 99, 46, 28, '#2e7d32', 2); // monitor
+          } else {
+            box(c, L + w * 0.2, y - 70, w * 0.5, 14, '#7a5236', 3); box(c, L + w * 0.24, y - 56, 8, 40, '#5b3a24'); box(c, L + w * 0.64, y - 56, 8, 40, '#5b3a24');
+          }
+        };
         c.save(); c.beginPath(); c.rect(L, top, w, h); c.clip();
-        people.forEach((a, i) => {
+        // lidé za sklem stojí u zadní stěny místnosti → stejná velikost jako postava u zadní stěny
+        const ps = o.personScale || 1.15;
+        const drawOne = (a, i) => {
           const px = L + 50 + ((a.x || 0) / (o.roomW || 1280)) * (w - 100);
           let py = y - 8, walk = 0, moving = false;
           if (party) {                                           // „strategická komunikace“
@@ -848,9 +857,13 @@ const Draw = (() => {
             py = (onTable ? y - 72 : y - 8) - Math.abs(Math.sin(t * 5 + i * 1.3)) * 14;
             walk = t * 9 + i; moving = true;
           }
-          person(c, a.look, px, py, { scale: 0.62, facing: party ? (Math.sin(t * 2 + i) > 0 ? 1 : -1) : (i % 2 ? -1 : 1), walk, moving, talking: !party && Math.floor(t / 3 + i) % 4 === 0, time: t, seed: i });
-          if (party && i % 2 === 0) { box(c, px + 12, py - 62, 4, 12, '#2e7d32', 1); box(c, px + 13, py - 66, 2, 5, '#2e7d32'); } // lahev
-        });
+          person(c, a.look, px, py, { scale: ps, facing: party ? (Math.sin(t * 2 + i) > 0 ? 1 : -1) : (i % 2 ? -1 : 1), walk, moving, talking: !party && Math.floor(t / 3 + i) % 4 === 0, time: t, seed: i });
+          if (party && i % 2 === 0) { box(c, px + 12 * ps, py - 62 * ps, 4 * ps, 12 * ps, '#2e7d32', 1); box(c, px + 13 * ps, py - 66 * ps, 2 * ps, 5 * ps, '#2e7d32'); } // lahev
+        };
+        // nejdřív lidé za stolem, pak stůl, nakonec ti, co tančí na stole
+        people.forEach((a, i) => { if (!(party && i % 3 === 0)) drawOne(a, i); });
+        furniture();
+        if (party) people.forEach((a, i) => { if (i % 3 === 0) drawOne(a, i); });
         if (party) for (let i = 0; i < 14; i++) {                // konfety
           const k = (t * 0.5 + i * 0.37) % 1;
           box(c, L + ((i * 97) % w), top + k * h, 5, 3, ['#e74c3c', '#f1c40f', '#3498db', '#2ecc71'][i % 4]);
@@ -863,8 +876,9 @@ const Draw = (() => {
         c.fillStyle = 'rgba(255,255,255,0.16)';
         for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(L + 60 + i * 200, top); c.lineTo(L + 110 + i * 200, top); c.lineTo(L + 30 + i * 200, y); c.lineTo(L - 20 + i * 200, y); c.closePath(); c.fill(); }
         for (let i = 1; i < 4; i++) box(c, L + (w / 4) * i - 2, top, 4, h, '#56616d');
-        box(c, L, y - h * 0.45, w, 16, 'rgba(255,255,255,0.35)'); // matný pruh
-        if (o.label) text(c, o.label, x, y - h * 0.45 + 8, 10, '#33404d', 'center', 800);
+        // matný pruh s nápisem ve výšce stolu (nezakrývá obličeje)
+        box(c, L, y - h * 0.3, w, 16, 'rgba(255,255,255,0.4)');
+        if (o.label) text(c, o.label, x, y - h * 0.3 + 8, 10, '#33404d', 'center', 800);
       },
     },
     projector: {
