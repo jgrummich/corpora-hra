@@ -368,6 +368,26 @@ const FRONT = ['franta', 'jitka', 'radim', 'sarka', 'zdenek', 'kreativka'];
 /** Otázka „O čem je vlastně tahle práce?“ – dostupná, dokud běží quest Zaškolení. */
 const about = (text, reply) => ({ text, if: (g) => g.f('q_onb') === 1, once: true, reply });
 
+/** Hráč si přečetl podklady k obchodnímu případu ve Frantově e-mailu. */
+const dealInfo = (g) => {
+  if (g.f('q_deal') !== 1) return;
+  g.set('q_deal', 2);
+  g.toast('Máš podklady k obchodnímu případu Kalous & syn 📁');
+};
+
+/** Běžný pracovní den Franty (bez sick day). */
+const frantaDay = workday({
+  leave: 17,
+  day: [
+    { at: 8, room: 'office', x: 2150, y: 490 },
+    { at: 10, room: 'home' },
+    { at: 11.5, room: 'office', x: 2150, y: 490 },
+    { at: 14, room: 'home' },
+    { at: 15.5, room: 'office', x: 2150, y: 490 },
+  ],
+  meet: { x: 900, y: 450 },
+});
+
 const GAME_DATA = {
   title: 'CORPORA',
   subtitle: 'Kancelářská adventura o přežití prvního pracovního dne',
@@ -1085,18 +1105,8 @@ const GAME_DATA = {
     franta: {
       name: 'Franta', role: 'Senior specialista front office', dialog: 'franta',
       look: { skin: '#e0a878', hair: '#2b2b2b', hairStyle: 'spiky', shirt: '#1abc9c', pants: '#2c3e50', shoes: '#eeeeee' },
-      // dvakrát denně má „schůzku s klientem“ (ve skutečnosti fitko naproti)
-      schedule: workday({
-        leave: 17,
-        day: [
-          { at: 8, room: 'office', x: 2150, y: 490 },
-          { at: 10, room: 'home' },
-          { at: 11.5, room: 'office', x: 2150, y: 490 },
-          { at: 14, room: 'home' },
-          { at: 15.5, room: 'office', x: 2150, y: 490 },
-        ],
-        meet: { x: 900, y: 450 },
-      }),
+      // dvakrát denně má „schůzku s klientem“ (ve skutečnosti fitko naproti); v den sick day nepřijde vůbec
+      schedule: (g) => (g.f('franta_sick_day') === g.day ? [] : frantaDay(g)),
     },
     jitka: {
       name: 'Jitka', role: 'Specialistka front office', dialog: 'jitka',
@@ -1166,7 +1176,7 @@ const GAME_DATA = {
     player: {
       user: (g) => g.name, password: 'lopata', stay: true, motto: 'první den',
       hint: 'výchozí heslo nastavilo IT – zná ho kolega, který vás zaškoluje',
-      onOpen: (g) => g.set('desk_seen'),
+      onOpen: (g) => { g.set('desk_seen'); if (g.f('q_deal') === 1) g.set('deal_checked'); },
       icons: [
         { icon: '🎬', label: 'onboarding.mp4', alert: (g) => (g.f('onb_watched')
           ? { title: 'onboarding.mp4', text: 'Video už jsi viděl. Podruhé se na něj dobrovolně nedívá nikdo.' }
@@ -1208,13 +1218,23 @@ const GAME_DATA = {
       trash: [{ name: 'Report_Q3.doc', info: 'smazáno po 4 minutách', body: 'Čtvrtletní report\n\n(delegovat)' }],
     },
     franta: {
-      owner: 'franta', user: 'Franta', password: 'Biceps2x12', motto: 'čas jsou peníze',
+      owner: 'franta', user: 'Franta', password: 'muzroku', motto: 'čas jsou peníze',
       guard: 'Hele, hele. Do mýho kalendáře mi nikdo koukat nebude.',
-      inbox: [
+      inbox: (g) => [
+        // podklady k velkému obchodnímu případu (quest 3) – po přečtení má hráč informace
+        ...(g.f('q_deal') ? [
+          { from: 'Ing. Kalous (Kalous & syn s.r.o.)', subj: 'RE: RE: Velká zakázka – kdy pošlete nabídku?', time: 'včera 16:58', onRead: (g2) => dealInfo(g2),
+            body: 'Dobrý den, pane Franto,\n\nuž potřetí se ptám, kdy dostaneme slíbenou nabídku na rámcovou smlouvu. Na schůzce jste říkal „do pátku“. Nevím, kterého.\n\nPokud nabídku nedostaneme do konce týdne, obrátíme se na konkurenci. Ta nám nabídku poslala i bez schůzky.\n\nS pozdravem\nIng. Kalous\nKalous & syn s.r.o.' },
+          { from: 'Dušan (vedoucí FO)', subj: 'VELKÝ PŘÍPAD!!! Kalous', time: 'minulý týden', onRead: (g2) => dealInfo(g2),
+            body: 'Franto,\n\nKalous & syn je největší případ kvartálu. Dotáhni to. Bonus pro tým (= pro mě, já tým vedu).\n\nD.\n\nOdesláno z mého mindsetu' },
+        ] : []),
         { from: 'Iron Gym s.r.o.', subj: 'Permanentka – prodloužení', time: 'Pondělí', body: 'Vaše permanentka „Dopolední + odpolední vstup“ byla prodloužena. Děkujeme, že cvičíte v pracovní době, je u nás volněji.' },
         { from: 'Dušan (vedoucí FO)', subj: 'Zaškol nováčka', time: 'Pondělí 8:35', body: 'Franto, zaškol toho nového. Deleguju to na tebe. Díky. D.' },
       ],
-      sent: [{ to: 'Dušan (vedoucí FO)', subj: 'RE: Zaškol nováčka', time: 'Pondělí 8:36', body: 'Jasně. Hned po schůzce s klientem.' }],
+      sent: (g) => [
+        ...(g.f('q_deal') ? [{ to: 'Ing. Kalous (Kalous & syn s.r.o.)', subj: 'RE: Velká zakázka – kdy pošlete nabídku?', time: 'minulý týden', onRead: (g2) => dealInfo(g2), body: 'Dobrý den,\n\nnabídku pošlu hned po schůzce s klientem.\n\nS pozdravem\nFranta\nSenior specialista front office' }] : []),
+        { to: 'Dušan (vedoucí FO)', subj: 'RE: Zaškol nováčka', time: 'Pondělí 8:36', body: 'Jasně. Hned po schůzce s klientem.' },
+      ],
       files: [{ name: 'Klienti_schuzky.xls', info: '2 klienti', body: '10:00–11:30 klient „Hrudník a triceps“\n14:00–15:30 klient „Nohy“ (v pondělí se nevynechává)' }],
       trash: [],
     },
@@ -1962,7 +1982,8 @@ const GAME_DATA = {
     //  know_pass = hráč zná heslo „lopata“; snitched = komu napráskal Frantu
     // =================================================================
     dusan: {
-      start: (g) => (g.npcRoom('dusan') === 'meet_hall' ? 'uninvited' : !g.f('q_onb') ? 'intro' : 'root'),
+      start: (g) => (g.npcRoom('dusan') === 'meet_hall' ? 'uninvited' : !g.f('q_onb') ? 'intro'
+        : g.f('q_deal') === 'called' ? 'deal' : g.f('q_deal') === 1 ? 'deal_busy' : 'root'),
       nodes: {
         intro: {
           text: (g) => [
@@ -2022,6 +2043,32 @@ const GAME_DATA = {
             'Vyřiď Frantovi, že jsem řekl, ať tě zaškolí. Hned. A ať mi pošle rozpis tréninků. Kvůli… kontrole.',
           ],
           do: (g) => { g.set('snitched', 'dusan'); g.relAdd('franta', -4); g.relAdd('dusan', 1); },
+        },
+        // ---------- quest 3: velký obchodní případ ----------
+        deal: {
+          text: [
+            'Á, tady jsi. Zavři. Tohle je důvěrný.',
+            'Franta má otevřený velký obchodní případ. Kalous & syn. Největší případ kvartálu. A Franta si zrovna dneska vzal sick day. *ztiší hlas* Včera se vylil jak kytka.',
+            'Takže to dotáhneš ty. Všechny informace k tomu má Franta v e-mailu. Zavolám na IT, ať ti ty maily z jeho schránky přepošlou. Zkusím nezapomenout.',
+            'Máš k tomu nějaký otázky?',
+          ],
+          do: (g) => g.set('q_deal', 1),
+          choices: [
+            { text: 'O jakého klienta přesně jde?', once: true, reply: 'Velkýho. Strategickýho. Kalous & syn. Detaily máš v mailu. Teda budeš mít.' },
+            { text: 'Co přesně mám dotáhnout?', once: true, reply: 'Ten případ. Dotáhnout. Až do konce. Do closingu. To je takový to… finále.' },
+            { text: 'Co je Frantovi?', once: true, reply: 'Sick day. Prý chřipka. Na Instagramu měl včera v noci šest panáků a selfie s barmanem, takže… chřipka.' },
+            { text: 'Co tady vlastně děláme?', do: (g) => g.add('karma', -1), reply: 'Na takový blbý otázky fakt nemám čas. Běž dotahovat.', end: true },
+            { text: 'Žádné otázky. Jdu na to.', reply: 'Skvělý. Proaktivita. To je přesně ten mindset. Běž.', end: true },
+          ],
+        },
+        // po zadání se k Dušanovi hráč už nedostane
+        deal_busy: {
+          do: (g) => g.set('dusan_blinds_until', Math.max(g.f('dusan_blinds_until') || 0, g.hour + 1)),
+          text: (g) => (g.f('deal_checked')
+            ? ['IT? Jo, IT. Řešim to. *zvoní mu telefon* Ano! Jasně! Synergie!', '*zakryje sluchátko* Teď fakt ne. Mám call. A pak další call. Ven!']
+            : ['Teď ne, mám call. Ten případ je teď tvůj. Běž dotahovat.']),
+          exitText: 'Vycouvat z kukaně',
+          choices: [{ text: 'Ale…', do: (g) => g.goto('office') }],
         },
         uninvited: {
           text: 'Já jsem samozřejmě zvaný. Jen čekám na vhodný moment ke vstupu. Timing je základ leadershipu. Běž pracovat.',
@@ -2322,7 +2369,13 @@ const GAME_DATA = {
         g.set('fr_wait'); g.say('Půl hodiny. Franta nikde. Asi si pro to zaškolení budu muset dojít sám.');
       }
       // čtvrtý den bez zaškolení si hráče zavolá Dušan, seřve ho a heslo mu řekne sám
+      // (viz níže; quest 3 se týká až dnů po reportu)
       if (g.day >= 4 && g.room === 'office' && g.npcRoom('dusan') === 'dusan') return g.dialog('dusan_yell', 'dusan');
+    }
+    if (g.f('q_deal') === 'pending' && g.room === 'office' && g.npcRoom('dusan') === 'dusan') {
+      g.set('q_deal', 'called');
+      g.say('Nováčku! Ke mně do kukaně! Hned!', 'dusan');
+      g.toast('Dušan si tě volá do kukaně.');
     }
     if (g.f('q_report') === 1 && !g.f('report_late') && typeof due === 'number' && (g.day > due || (g.day === due && h >= 17))) {
       g.set('report_late'); g.add('karma', -1);
@@ -2409,7 +2462,12 @@ const GAME_DATA = {
       else if (!g.f('printer_fixed')) out.push('Tiskárna se zasekla. Najdi údržbáře.');
       else if (!g.has('report')) out.push('Vyzvedni report z tiskárny.');
       else out.push('Odnes report řediteli.');
-    } else out.push(g.hour >= 17 ? 'Padla. Hlavním vchodem můžeš jít domů.' : g.day === 1 ? 'Hotovo! Hlavním vchodem můžeš jít domů.' : 'Přežij pracovní den. Odejít můžeš po 17:00.');
+    } else if (g.f('q_deal') === 'pending') out.push('Dorazit na front office (2. patro).');
+    else if (g.f('q_deal') === 'called') out.push('Dušan si tě volá do kukaně.');
+    else if (g.f('q_deal') === 1) {
+      out.push(g.f('deal_checked') ? 'IT nic nepřeposlalo a Dušan nemá čas. Sežeň Frantovy maily k případu Kalous & syn jinak.' : 'Zkontroluj na svém počítači e-mail. IT ti má přeposlat Frantovy maily.');
+    } else if (g.f('q_deal') === 2) out.push('Podklady k případu Kalous & syn máš. (Pokračování questu se připravuje.)');
+    else out.push(g.hour >= 17 ? 'Padla. Hlavním vchodem můžeš jít domů.' : g.day === 1 ? 'Hotovo! Hlavním vchodem můžeš jít domů.' : 'Přežij pracovní den. Odejít můžeš po 17:00.');
     const mt = meetingToday(g);
     if (mt && g.f('meet_done') !== g.day && !g.f('meet_state')) out.unshift(`V 9:00 je ${MEET_NAMES[mt]} v zasedací místnosti (3. patro).`);
     if (!g.f('watered')) out.push('Bonus: fíkus na front office vypadá žíznivě.');
@@ -2443,7 +2501,11 @@ const GAME_DATA = {
     setTimeout(() => g.say('První den v nové práci. Měl bych se ohlásit na recepci.'), 900);
   },
   onNewDay(g) {
-    // Sem můžeš přidat obsah dalších dnů (nové úkoly, flagy, ...)
+    // quest 3 začíná ráno po dni, kdy hráč odevzdal report; Franta má ten den sick day
+    if (g.f('q_report') === 2 && !g.f('q_deal') && g.f('report_done_day') < g.day) {
+      g.set('q_deal', 'pending'); g.set('franta_sick_day', g.day);
+      g.npcPlace('franta', 'home', 0, 0);
+    }
     g.setStat('energy', g.perk('ranni') ? 85 : g.perk('sova') ? 65 : 75);
     g.setStat('stress', 20);
     g.set('last_smoke', g.hour);

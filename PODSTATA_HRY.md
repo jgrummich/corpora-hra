@@ -295,6 +295,16 @@ Hned po zaškolení zazvoní hráči na stole telefon. Volá Dušan: ředitel Vr
    - **Nahlásit to na HR:** Ludmila zavolá šéfovi IT a počítač je hned spravený (+1 karma). IT tě ale nenávidí: oslovuje tě „udavači“ a při psaní reportu ti pustí povinné aktualizace (+20 min).
    - **Požádat asistentku osobně:** urazí se, zavolá Ludmilu a ta tě **vyhodí**. Konec hry.
 
+### Quest „Velký obchodní případ“ (rozpracovaný)
+
+Začíná ráno po dni, kdy hráč odevzdal report. Franta má ten den sick day („vylil se jak kytka“) a v budově není. Jakmile hráč dorazí na front office, Dušan si ho zavolá do kukaně: Franta má otevřený největší případ kvartálu, Kalous & syn, a hráč ho má dotáhnout. Všechny informace jsou ve Frantově e-mailu a Dušan slíbí, že zavolá na IT, ať mu je přepošlou („zkusím nezapomenout“). Otázka „Co tady vlastně děláme?“ stojí karmu −1 („Na takový blbý otázky fakt nemám čas.“).
+
+V hráčově poště nic není: Dušan na IT zapomněl a teď nemá čas (zvoní mu telefon, zatahuje žaluzie). Cesty k řešení:
+- **Frantův počítač:** Franta není v práci, takže k jeho stolu se dá. Heslo je „muzroku“. V poště jsou urgence od Ing. Kalouse (nabídka slíbená „do pátku“, nevědí, kterého) a Frantova odpověď „pošlu nabídku hned po schůzce s klientem“. Přečtením se hráč dozví podklady k případu.
+- **Přemluvit IT, ať maily přepošlou:** zatím nenadefinováno.
+
+Jak hráč heslo zjistí a co bude po získání podkladů, se teprve připravuje.
+
 ### Porady (od druhého dne)
 - **Kdy:** úterý briefing, středa brainstorming, čtvrtek retrospektiva. Vždy 9:00–10:00 v zasedací místnosti ve 3. patře. Vede je Dušan, zapisuje Šárka, chodí celý front office, Ludmila a Bára; IT je „připojeno“ videokonferencí.
 - **Příchod:** kdo je v místnosti před devátou, dostane pochvalu (+karma, lepší vztah s Dušanem). Do 9:10 je to v pořádku. Později −karma a Šárka si to zapíše „s vykřičníkem, dvěma“.
