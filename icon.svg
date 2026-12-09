@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0e1116"/>
+  <rect x="96" y="150" width="320" height="200" rx="18" fill="#2f6fb5"/>
+  <rect x="112" y="166" width="288" height="168" rx="8" fill="#1a4f8f"/>
+  <circle cx="200" cy="226" r="12" fill="#fff"/>
+  <circle cx="312" cy="226" r="12" fill="#fff"/>
+  <path d="M196 292 q60 -44 120 0" stroke="#fff" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <rect x="236" y="350" width="40" height="44" fill="#56616d"/>
+  <rect x="176" y="390" width="160" height="22" rx="8" fill="#8e979f"/>
+  <text x="256" y="120" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="64" font-weight="800" letter-spacing="10" fill="#f2c14e">CORP</text>
+</svg>

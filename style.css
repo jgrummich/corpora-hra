@@ -1,9 +1,18 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #0e1116; overflow: hidden; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #f2f2f2; }
+/* mobil: žádné posouvání stránky, zoom dvojklepnutím ani výběr textu dlouhým stiskem */
+html, body { position: fixed; inset: 0; overscroll-behavior: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+input, textarea { user-select: text; -webkit-user-select: text; }
 
-/* Scéna má pevných 1280×720 px a celá se škáluje přes transform */
-#stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center center; overflow: hidden; background: #000; user-select: none; }
-#game { position: absolute; inset: 0; width: 1280px; height: 720px; display: block; }
+/* Plátno má pevných 1280×720 px a celé se škáluje přes transform */
+#stage { position: fixed; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: center center; overflow: hidden; background: #000; }
+#game { position: absolute; inset: 0; width: 1280px; height: 720px; display: block; touch-action: none; }
+
+/* Vrstva ovládání: pokrývá celou obrazovku kromě výřezů (notch), měřítko nastavuje resize() */
+#ui-frame { position: fixed; top: env(safe-area-inset-top, 0px); right: env(safe-area-inset-right, 0px); bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px); pointer-events: none; overflow: hidden; z-index: 2; }
+#ui { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; pointer-events: none; }
+/* klikat jde jen na skutečné ovládací prvky, jinak klik propadne na plátno */
+#ui .overlay, #dialog, #desktop, #devconsole, .icon-btn, #inventory, #clock { pointer-events: auto; }
 .hidden { display: none !important; }
 
 /* ---------- HUD ---------- */
@@ -51,7 +60,7 @@ html, body { margin: 0; height: 100%; background: #0e1116; overflow: hidden; fon
 
 /* ---------- OVERLAYE / MENU ---------- */
 .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8,10,14,.55); backdrop-filter: blur(3px); }
-.panel { background: rgba(20,24,32,.95); border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 28px 36px; min-width: 420px; max-width: 620px; box-shadow: 0 20px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 12px; }
+.panel { background: rgba(20,24,32,.95); border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 28px 36px; min-width: 420px; max-width: 620px; max-height: 96%; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 12px; }
 .menu-panel { align-items: stretch; text-align: center; min-width: 380px; }
 h1 { font-size: 64px; margin: 0; letter-spacing: .18em; color: #f2c14e; text-shadow: 0 4px 0 #8a6a1a; }
 h2 { margin: 0 0 8px; font-size: 28px; }
@@ -99,7 +108,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: #f2c14e; }
 .dev-row select { flex: 1; font-size: 12px; padding: 4px; min-width: 0; }
 #devconsole button { font-family: inherit; font-size: 12px; padding: 5px 6px; border-radius: 6px; border: 1px solid rgba(120,200,255,.35); background: rgba(120,200,255,.1); color: #dff3ff; cursor: pointer; }
 #devconsole button:hover { background: rgba(120,200,255,.25); }
-#stage.in-dialog #devconsole { bottom: 262px; }
+#ui.in-dialog #devconsole { bottom: 262px; }
 
 /* ---------- ovládací panel výtahu ---------- */
 .lift-panel { width: 440px; padding: 22px 24px 18px; border-radius: 18px; background: linear-gradient(160deg, #c9ced4, #8f969e 55%, #b7bdc4); border: 3px solid #5f666e; box-shadow: 0 24px 60px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,255,255,.6); color: #1d2126; display: flex; flex-direction: column; gap: 10px; }
@@ -196,3 +205,151 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 .lift-floor.locked .lift-btn { background: radial-gradient(circle at 35% 30%, #d9d9d9, #8a8f96 70%); font-size: 18px; }
 .dk-alert p { font-size: 16px; margin: 18px 16px 6px; }
 .dk-alert .dk-btn { width: auto; align-self: flex-end; margin: 10px 16px 0; padding: 8px 28px; }
+
+/* =====================================================================
+   MOBIL / MALÉ OBRAZOVKY
+   .touch   – dotykové zařízení (body)
+   .compact – málo místa (#ui): telefon na šířku, malé okno
+   ===================================================================== */
+.fs-btn, .ios-tip, .touch-only { display: none; }
+.fs-ok .fs-btn { display: block; }
+.ios .ios-tip { display: block; }
+.touch .touch-only { display: block; }
+.touch .desk-only { display: none; }
+.ios-tip { margin: 2px 0 0; font-size: 13px; opacity: .75; line-height: 1.4; }
+
+/* dotyk: tlačítko akce místo klávesy E */
+.touch #hint { pointer-events: auto; left: auto; right: 16px; bottom: 16px; transform: none; background: #f2c14e; color: #1d1d1d; font-weight: 700; font-size: 17px; padding: 14px 20px; border-radius: 16px; box-shadow: 0 6px 18px rgba(0,0,0,.45); max-width: 340px; cursor: pointer; }
+.touch #hint .act { margin-right: 8px; }
+.touch #hint:active { transform: scale(.97); }
+.touch #objectives { right: 16px; bottom: 86px; }
+.touch .inv-item:hover .tip { display: none; }
+.inv-item.show .tip { display: block !important; }
+
+/* výzva k otočení */
+#rotate { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: #0e1116; color: #f2f2f2; font-size: 20px; }
+#rotate.hidden { display: none; }
+#rotate p { margin: 0; font-size: 16px; opacity: .75; line-height: 1.5; }
+.rot-phone { width: 46px; height: 80px; border: 4px solid #f2c14e; border-radius: 10px; position: relative; margin-bottom: 10px; animation: rot 2.2s ease-in-out infinite; }
+.rot-phone i { position: absolute; left: 50%; bottom: 5px; width: 10px; height: 4px; margin-left: -5px; border-radius: 2px; background: #f2c14e; }
+@keyframes rot { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+
+/* --- kompaktní rozložení (logická výška < 640 px) --- */
+.compact #clock { top: 6px; padding: 5px 12px; gap: 10px; }
+.compact #clock-time { font-size: 22px; }
+.compact #clock-day, .compact #clock-karma { font-size: 12px; }
+.compact .stat .bar { width: 50px; }
+.compact #room-name { top: 56px; font-size: 14px; padding: 5px 14px; }
+.compact .icon-btn { top: 8px; right: 8px; width: 52px; height: 52px; font-size: 24px; }
+.compact #btn-rel { right: 68px; }
+.compact #toasts { top: 68px; right: 8px; }
+.compact .toast { font-size: 15px; max-width: 330px; padding: 9px 14px; }
+
+/* úkoly: vlevo nahoře, sbalené na první úkol, klepnutím se rozbalí */
+.compact #objectives { pointer-events: auto; left: 8px; top: 8px; right: auto; bottom: auto; max-width: 236px; align-items: flex-start; gap: 4px; cursor: pointer; }
+.compact #objectives div { font-size: 14px; padding: 6px 10px; line-height: 1.3; }
+.compact #objectives div.bonus { font-size: 13px; }
+.compact #objectives:not(.open) div:nth-child(n+2) { display: none; }
+.compact #objectives:not(.open):not([data-more="0"])::after { content: "+" attr(data-more) " další ▾"; font-size: 12px; opacity: .8; background: rgba(18,22,30,.7); padding: 3px 9px; border-radius: 8px; }
+.compact #objectives.open::after { content: "sbalit ▴"; font-size: 12px; opacity: .8; background: rgba(18,22,30,.7); padding: 3px 9px; border-radius: 8px; }
+
+.compact #inventory { left: 8px; bottom: 8px; gap: 6px; }
+.compact .inv-item { width: 54px; height: 54px; font-size: 28px; }
+.compact .inv-item .tip { bottom: 62px; width: 240px; font-size: 15px; }
+.compact #hint { bottom: 10px; font-size: 16px; }
+.compact.touch #hint, .touch .compact #hint { right: 8px; bottom: 8px; max-width: 300px; }
+
+/* dialog: přes půl obrazovky, bez portrétu (jméno je u každé repliky), velké volby */
+.compact #dialog { height: 52%; grid-template-columns: 1fr 44%; gap: 8px; padding: 8px; }
+.compact #dlg-portrait { display: none; }
+.compact #dlg-log { font-size: 17px; line-height: 1.4; padding: 10px 12px; }
+.compact #dlg-log p.action { font-size: 15px; }
+.compact #dlg-choices { padding: 6px; gap: 5px; justify-content: flex-start; }
+.compact .choice { font-size: 16px; padding: 10px 12px; min-height: 46px; line-height: 1.25; }
+.compact .choice .n { min-width: 22px; }
+.compact #devconsole { top: 68px; bottom: 8px; width: 260px; }
+#ui.compact.in-dialog #devconsole { bottom: 54%; }
+
+/* menu, nastavení, konec dne */
+.compact .panel { min-width: 0; width: min(560px, 94%); padding: 16px 22px; gap: 9px; border-radius: 14px; }
+.compact .menu-panel { width: min(440px, 90%); }
+.compact h1 { font-size: 46px; }
+.compact h2 { font-size: 24px; margin-bottom: 2px; }
+.compact .sub { margin-bottom: 4px; }
+.compact .btn { font-size: 18px; padding: 11px 16px; }
+.compact .row { font-size: 17px; padding: 3px 0; }
+.compact select { font-size: 17px; padding: 8px 10px; }
+.compact input[type=checkbox] { width: 26px; height: 26px; }
+.compact input[type=range] { width: 160px; height: 26px; }
+.compact .help { font-size: 16px; line-height: 1.6; }
+.compact #dayend-text { font-size: 17px; }
+.compact #name-input { font-size: 22px; }
+
+/* výtah: patra ve dvou sloupcích, aby se vešla na výšku */
+.compact .lift-panel { width: min(700px, 94%); max-height: 96%; overflow-y: auto; padding: 14px 16px 12px; gap: 8px; }
+.compact #lift-floors { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.compact .lift-floor { padding: 6px 8px; gap: 10px; }
+.compact .lift-btn { flex-basis: 48px; height: 48px; font-size: 19px; }
+.compact .lift-txt b { font-size: 16px; }
+.compact .lift-txt small { font-size: 13px; }
+.compact .lift-small { font-size: 15px; padding: 10px 14px; }
+.compact #lift-note { font-size: 14px; }
+
+/* vztahy */
+.compact .rel-panel { width: min(640px, 94%); max-height: 96%; }
+.compact .rel-row { grid-template-columns: 1fr 120px 110px; }
+.compact .rel-foot { font-size: 13px; }
+.compact .rel-foot .lift-small { font-size: 15px; padding: 10px 14px; }
+
+/* monitor počítače */
+.compact .dk-login { gap: 8px; }
+.compact .dk-avatar { width: 76px; height: 76px; font-size: 30px; }
+.compact .dk-user { font-size: 22px; }
+.compact .dk-input { width: 280px; font-size: 18px; padding: 11px 12px; }
+.compact .dk-btn { font-size: 17px; padding: 11px 18px; }
+.compact .dk-link { font-size: 15px; padding: 8px; }
+.compact .dk-brand { bottom: 6px; font-size: 11px; }
+.compact .dk-icons { left: 6px; top: 6px; gap: 4px; max-height: calc(100% - 12px); }
+.compact .dk-icon { width: 92px; padding: 6px 2px; font-size: 13px; }
+.compact .dk-icon span { font-size: 34px; }
+.compact .dk-win { left: 104px; top: 8px; right: 8px; bottom: 8px; }
+.compact .dk-title { padding: 8px 12px; font-size: 15px; }
+.compact .dk-title button { width: 40px; height: 32px; font-size: 16px; }
+.compact .dk-ol { grid-template-columns: 128px minmax(0, 1fr) minmax(0, 1.25fr); }
+.compact .dk-ol.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.compact .dk-folders button { font-size: 13px; padding: 10px 6px; }
+.compact .dk-mail { padding: 10px 10px; }
+.compact .dk-mail b, .compact .dk-mail span { font-size: 14px; }
+.compact .dk-read { font-size: 15px; padding: 10px 12px; }
+.compact .dk-taskbar { height: 50px; font-size: 14px; }
+.compact .dk-tb, .compact .dk-start { font-size: 14px; padding: 9px 12px; }
+.compact .dk-who { display: none; }
+.compact .dk-compose { left: 10%; right: 10%; top: 12%; }
+.compact .dk-wall { font-size: 60px; right: 30px; bottom: 30px; }
+
+/* dotyk: klávesové zkratky v popiscích nedávají smysl */
+.touch .kbd-hint { display: none; }
+.touch .row.desk-only { display: none; }
+
+/* menu na telefonu: těsnější */
+.compact .menu-panel { gap: 7px; padding: 12px 20px; }
+.compact .menu-panel h1 { font-size: 40px; }
+.compact .menu-panel .sub { font-size: 14px; margin: 0 0 2px; }
+.compact .menu-panel .btn { padding: 9px 14px; }
+
+/* nastavení na telefonu: dva sloupce, aby se vešlo bez posouvání */
+.compact #scr-settings .panel { width: min(860px, 96%); display: grid; grid-template-columns: 1fr 1fr; column-gap: 30px; row-gap: 4px; }
+.compact #scr-settings h2, .compact #scr-settings .btn { grid-column: 1 / -1; }
+.compact #scr-settings .btn { margin-top: 6px; }
+
+/* plocha počítače: dlouhé názvy ikon se zalomí */
+.compact .dk-icon { overflow-wrap: anywhere; line-height: 1.2; }
+
+/* nejmenší telefony */
+.narrow #clock-day, .narrow #clock-karma { display: none; }
+.narrow #clock { gap: 8px; padding: 5px 10px; }
+.narrow #objectives { max-width: 196px; }
+.narrow .toast { max-width: 270px; }
+/* během dialogu na malém displeji nepřekážet scéně */
+.compact.in-dialog #objectives, .compact.in-dialog #inventory, .compact.in-dialog #hint, .compact.in-dialog #room-name { display: none; }
+.narrow #toasts { top: 100px; }

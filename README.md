@@ -23,11 +23,30 @@ npx http-server web -p 8080
 | Pauza / konec dialogu | **Esc** |
 | Vývojářská konzole | **F2** (perky, staty, flagy, teleport, posun času) |
 
+### Na mobilu
+
+Hra se hraje na šířku. Telefon na výšku ukáže výzvu k otočení a hra mezitím stojí.
+
+| Akce | Dotyk |
+|---|---|
+| Chůze | klepnutí na podlahu |
+| Interakce | klepnutí na postavu, předmět nebo dveře (prst se trefí i kousek vedle) |
+| Akce s nejbližší věcí | žluté tlačítko vpravo dole (místo klávesy E) |
+| Popis předmětu v inventáři | klepnutí na předmět |
+| Všechny úkoly | klepnutí na úkol vlevo nahoře |
+| Pauza, uložení, nastavení | ☰ vpravo nahoře |
+
+V menu je tlačítko **Celá obrazovka** (Android a další prohlížeče, které to umí; zároveň zamkne orientaci na šířku). Na iPhonu stačí hru přidat na plochu (Sdílet → Přidat na plochu), pak se spouští přes celou obrazovku jako aplikace (`manifest.json`, `icon.svg`).
+
+**Jak je to udělané:** herní plátno (1280×720) se zmenšuje celé, jako dřív. Ovládací prvky (HUD, dialog, menu, výtah, počítač) jsou ve zvláštní vrstvě `#ui`, která má vlastní měřítko a nikdy nejde pod `UI_MIN_SCALE` (0,85), takže písmo zůstává čitelné. Vrstva vynechává výřezy displeje (notch). Když je místa málo, dostane třídu `compact` (kompaktní rozložení: dialog přes půl obrazovky bez portrétu, sbalené úkoly, dvousloupcový výtah a nastavení), na nejmenších telefonech navíc `narrow`. Texty na plátně (bubliny, jmenovky) se zvětšují podle `G.textScale`.
+
 ## Struktura
 
 ```
 web/
-├── index.html      # HTML kostra + UI vrstvy (HUD, dialog, menu)
+├── index.html      # HTML kostra: plátno + vrstva ovládání (HUD, dialog, menu), výzva k otočení
+├── manifest.json   # spuštění z plochy telefonu přes celou obrazovku, na šířku
+├── icon.svg        # ikona aplikace
 ├── style.css       # vzhled UI
 └── js/
     ├── engine.js   # matematika, A* pathfinding na mřížce

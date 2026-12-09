@@ -27,6 +27,32 @@ const Settings = {
 };
 
 // ---------------------------------------------------------------------
+//  Mobil: dotyk, orientace, celá obrazovka
+// ---------------------------------------------------------------------
+/** Nejmenší měřítko vrstvy ovládání – aby písmo na telefonu zůstalo čitelné. */
+const UI_MIN_SCALE = 0.85;
+const Mobile = {
+  touch: window.matchMedia('(hover: none) and (pointer: coarse)').matches,
+  ios: /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+  portrait: false,
+  /** Telefon na výšku: hra stojí a ukáže se výzva k otočení. */
+  check() {
+    this.portrait = this.touch && window.innerHeight > window.innerWidth;
+    $('rotate').classList.toggle('hidden', !this.portrait);
+  },
+  canFullscreen() { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); },
+  toggleFullscreen() {
+    const d = document, el = d.documentElement;
+    if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) return;
+    Promise.resolve(req.call(el, { navigationUI: 'hide' }))
+      .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+      .catch(() => { /* zamknutí orientace nemusí být povolené */ });
+  },
+};
+
+// ---------------------------------------------------------------------
 //  Místnosti – předzpracování dat + navigační mřížky
 // ---------------------------------------------------------------------
 const Rooms = {};
@@ -126,7 +152,7 @@ const G = {
   state: null, room: null, player: null, npcs: {},
   cam: { x: 0, y: 0 }, mouse: { x: 0, y: 0, in: false }, hover: null, keys: {},
   bubbles: new Map(), marker: null, fade: 0, fadeDir: 0, fadeCb: null, pending: null, near: null,
-  roomLabelT: 0,
+  roomLabelT: 0, textScale: 1,
 };
 
 // ---------------------------------------------------------------------
@@ -371,13 +397,15 @@ function npcGo(a, e) {
 // ---------------------------------------------------------------------
 function npcsInRoom() { return Object.values(G.npcs).filter((a) => a.room === G.room.id); }
 
-function hitTest(wx, wy) {
+/** pad = tolerance v pixelech světa (pro dotyk prstem). */
+function hitTest(wx, wy, pad = 0) {
+  const grow = (r) => ({ x: r.x - pad, y: r.y - pad, w: r.w + pad * 2, h: r.h + pad * 2 });
   const npcs = npcsInRoom().sort((a, b) => b.y - a.y);
-  for (const n of npcs) if (U.inRect(n.hitRect(), wx, wy)) return { kind: 'npc', ref: n };
+  for (const n of npcs) if (U.inRect(grow(n.hitRect()), wx, wy)) return { kind: 'npc', ref: n };
   const objs = G.room.objects.filter((o) => o.interactive).sort((a, b) => (b.wall ? -1e4 : 0) + b.y - ((a.wall ? -1e4 : 0) + a.y));
   for (const o of objs) {
     const extra = o.sign ? 44 : 0;
-    if (U.inRect({ x: o.x - o.w / 2, y: o.y - o.h - extra, w: o.w, h: o.h + extra }, wx, wy)) return { kind: 'obj', ref: o };
+    if (U.inRect(grow({ x: o.x - o.w / 2, y: o.y - o.h - extra, w: o.w, h: o.h + extra }), wx, wy)) return { kind: 'obj', ref: o };
   }
   return null;
 }
@@ -614,6 +642,10 @@ const UI = {
     document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => this.action(b.dataset.act)));
     $('btn-menu').addEventListener('click', () => pause());
     $('btn-rel').addEventListener('click', () => { if (G.mode === 'play') Rel.open(); });
+    // dotyk: žluté tlačítko akce = klávesa E
+    $('hint').addEventListener('click', () => { if (G.mode === 'play' && G.near) interact(G.near); });
+    // úkoly: na malé obrazovce sbalené, klepnutím se rozbalí
+    $('objectives').addEventListener('click', () => $('objectives').classList.toggle('open'));
     const sd = $('set-day'), ss = $('set-speed'), sn = $('set-names'), sg = $('set-debug'), st = $('set-typing');
     const so = $('set-sound'), sv = $('set-volume');
     so.checked = Settings.sound; sv.value = String(Math.round(Settings.volume * 100));
@@ -658,6 +690,7 @@ const UI = {
         if (G.mode !== 'dayend') saveGame(true);
         G.mode = 'menu'; this.refreshMenu(); this.showScreen('scr-menu'); break;
       case 'nextday': nextDay(); break;
+      case 'fullscreen': Mobile.toggleFullscreen(); break;
     }
   },
   showScreen(id) {
@@ -674,11 +707,19 @@ const UI = {
       const d = document.createElement('div');
       d.className = 'inv-item';
       d.innerHTML = `${it.icon}<div class="tip"><b>${it.name}</b>${it.desc || ''}</div>`;
+      // klepnutím se ukáže / schová popis (na dotyku nefunguje hover)
+      d.addEventListener('click', () => {
+        const was = d.classList.contains('show');
+        document.querySelectorAll('.inv-item.show').forEach((x) => x.classList.remove('show'));
+        if (!was) d.classList.add('show');
+      });
       inv.appendChild(d);
     }
     const ob = $('objectives');
     ob.innerHTML = '';
-    for (const t of D.objectives(api)) {
+    const objs = D.objectives(api);
+    ob.dataset.more = String(Math.max(0, objs.length - 1));
+    for (const t of objs) {
       const d = document.createElement('div');
       if (t.startsWith('Bonus') || t.startsWith('Tip')) d.className = 'bonus';
       d.textContent = t;
@@ -721,14 +762,14 @@ const UI = {
   hint(h) {
     const el = $('hint');
     if (!h) { if (el.innerHTML) el.innerHTML = ''; return; }
-    const l = hotspotLabel(h), html = `<kbd>E</kbd>${l.verb}: ${l.name}`;
+    const l = hotspotLabel(h), html = Mobile.touch ? `<span class="act">👆</span>${l.verb}: ${l.name}` : `<kbd>E</kbd>${l.verb}: ${l.name}`;
     if (el.innerHTML !== html) el.innerHTML = html;
   },
   dialogOpen(ent) {
     $('dlg-log').innerHTML = '';
     $('dlg-choices').innerHTML = '';
     $('dialog').classList.remove('hidden');
-    $('stage').classList.add('in-dialog');
+    $('ui').classList.add('in-dialog');
     $('hint').innerHTML = '';
     this.portraitEnt = ent;
     this.lineQueue = []; this.typing = null; this.gap = 0; this.pendingButtons = null; this.choiceFns = [];
@@ -797,7 +838,7 @@ const UI = {
       this.choiceFns.push(b.fn);
     });
   },
-  dialogClose() { $('dialog').classList.add('hidden'); $('stage').classList.remove('in-dialog'); this.portraitEnt = null; this.lineQueue = []; this.typing = null; this.pendingButtons = null; },
+  dialogClose() { $('dialog').classList.add('hidden'); $('ui').classList.remove('in-dialog'); this.portraitEnt = null; this.lineQueue = []; this.typing = null; this.pendingButtons = null; },
   toggleConsole() { this.consoleOpen = !this.consoleOpen; $('devconsole').classList.toggle('hidden', !this.consoleOpen); if (this.consoleOpen) renderConsole(); },
   showDayEnd(s) {
     $('dayend-title').textContent = s.title;
@@ -824,13 +865,15 @@ function toWorld(e) {
 
 function initInput() {
   const cv = G.canvas;
-  cv.addEventListener('pointermove', (e) => { const p = toWorld(e); Object.assign(G.mouse, p, { in: true }); });
+  cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const p = toWorld(e); Object.assign(G.mouse, p, { in: true }); });
   cv.addEventListener('pointerleave', () => { G.mouse.in = false; });
   cv.addEventListener('pointerdown', (e) => {
     if (G.mode !== 'play' || e.button !== 0) return;
     const p = toWorld(e);
-    Object.assign(G.mouse, p, { in: true });
-    const h = hitTest(p.wx, p.wy);
+    const touch = e.pointerType === 'touch';
+    if (!touch) Object.assign(G.mouse, p, { in: true });
+    else G.mouse.in = false;
+    const h = hitTest(p.wx, p.wy, touch ? 14 * G.textScale : 0);
     if (h) { interact(h); return; }
     G.pending = null;
     const grid = G.room.grid, t = grid.nearest(p.wx, p.wy);
@@ -933,7 +976,10 @@ function update(dt) {
   if (G.mode === 'dialog') {
     const e = UI.portraitEnt;
     const lowest = Math.max(G.player.y, e && e instanceof Actor ? e.y : (e ? e.y : 0));
-    ty = U.clamp(lowest - 455, 0, 250);
+    // horní hrana dialogu převedená do souřadnic světa (na mobilu je panel vyšší)
+    const cr = G.canvas.getBoundingClientRect(), dr = $('dialog').getBoundingClientRect();
+    const dlgTop = dr.height ? ((dr.top - cr.top) / cr.height) * VIEW_H : 470;
+    ty = U.clamp(lowest - (dlgTop - 15), 0, 460);
   }
   G.cam.y += (ty - G.cam.y) * Math.min(1, dt * 6);
 
@@ -1058,28 +1104,29 @@ function wrapText(c, text, maxW) {
 }
 
 function drawBubble(c, a, text, alpha) {
-  const s = a.scale();
+  const s = a.scale(), k = G.textScale; // k > 1 na malém displeji, aby text zůstal čitelný
   c.save();
   c.globalAlpha = alpha;
-  c.font = '600 15px "Segoe UI", system-ui, sans-serif';
-  const lines = wrapText(c, text, 270);
-  const w = Math.max(...lines.map((l) => c.measureText(l).width)) + 24, h = lines.length * 20 + 16;
+  c.font = `600 ${Math.round(15 * k)}px "Segoe UI", system-ui, sans-serif`;
+  const lh = 20 * k, pad = 12 * k;
+  const lines = wrapText(c, text, Math.min(270 * k, VIEW_W * 0.62));
+  const w = Math.max(...lines.map((l) => c.measureText(l).width)) + pad * 2, h = lines.length * lh + pad * 1.3;
   const ax = a.x, ay = a.y - 140 * s;
-  let bx = U.clamp(ax - w / 2, G.cam.x + 8, G.cam.x + VIEW_W - w - 8), by = Math.max(8, ay - h - 12);
+  let bx = U.clamp(ax - w / 2, G.cam.x + 8, G.cam.x + VIEW_W - w - 8), by = Math.max(G.cam.y + 8, ay - h - 12);
   c.fillStyle = 'rgba(255,255,255,0.97)'; c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1.5;
-  Draw.rr(c, bx, by, w, h, 10); c.fill(); c.stroke();
-  c.beginPath(); c.moveTo(ax - 8, by + h - 1); c.lineTo(ax + 8, by + h - 1); c.lineTo(ax, by + h + 11); c.closePath(); c.fill();
+  Draw.rr(c, bx, by, w, h, 10 * k); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(ax - 8 * k, by + h - 1); c.lineTo(ax + 8 * k, by + h - 1); c.lineTo(ax, by + h + 11 * k); c.closePath(); c.fill();
   c.fillStyle = '#1d1d1d'; c.textAlign = 'left'; c.textBaseline = 'top';
-  lines.forEach((l, i) => c.fillText(l, bx + 12, by + 9 + i * 20));
+  lines.forEach((l, i) => c.fillText(l, bx + pad, by + pad * 0.75 + i * lh));
   c.restore();
 }
 
 function drawNameTag(c, a) {
-  const s = a.scale(), y = a.y - 136 * s;
-  c.font = '600 12px "Segoe UI", system-ui, sans-serif';
-  const w = c.measureText(a.name).width + 14;
-  Draw.box(c, a.x - w / 2, y - 10, w, 20, 'rgba(15,18,24,0.7)', 10);
-  Draw.text(c, a.name, a.x, y, 12, '#fff');
+  const s = a.scale(), k = G.textScale, fs = Math.round(12 * k), y = a.y - 136 * s - 4 * (k - 1);
+  c.font = `600 ${fs}px "Segoe UI", system-ui, sans-serif`;
+  const w = c.measureText(a.name).width + 14 * k;
+  Draw.box(c, a.x - w / 2, y - 10 * k, w, 20 * k, 'rgba(15,18,24,0.7)', 10 * k);
+  Draw.text(c, a.name, a.x, y, fs, '#fff');
 }
 
 function render() {
@@ -1148,7 +1195,7 @@ function render() {
   c.fillStyle = vg; c.fillRect(0, 0, VIEW_W, VIEW_H);
 
   // tooltip u kurzoru
-  if (hv && G.mode === 'play') {
+  if (hv && G.mode === 'play' && !Mobile.touch) {
     const l = hotspotLabel(hv), mx = G.mouse.x, my = G.mouse.y;
     c.font = '700 15px "Segoe UI", system-ui, sans-serif';
     const w = Math.max(c.measureText(l.name).width, 60) + 22;
@@ -1228,12 +1275,24 @@ function devAction(a) {
 //  Start
 // ---------------------------------------------------------------------
 function resize() {
+  // plátno: celé zmenšené tak, aby se vešlo (16:9, případně s černými pruhy)
   const k = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
   $('stage').style.transform = `translate(-50%, -50%) scale(${k})`;
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
   G.canvas.width = Math.round(VIEW_W * k * dpr);
   G.canvas.height = Math.round(VIEW_H * k * dpr);
   G.pxScale = G.canvas.width / VIEW_W;
+  // texty na plátně (bubliny, jmenovky): na malém displeji větší, aby měly aspoň ~13 px
+  G.textScale = U.clamp(0.85 / k, 1, 2.1);
+  // vrstva ovládání: přes celou obrazovku mimo výřezy, měřítko nikdy pod UI_MIN_SCALE
+  const fr = $('ui-frame').getBoundingClientRect();
+  const ku = Math.max(Math.min(fr.width / VIEW_W, fr.height / VIEW_H), UI_MIN_SCALE);
+  const lw = fr.width / ku, lh = fr.height / ku, ui = $('ui');
+  ui.style.width = lw + 'px'; ui.style.height = lh + 'px';
+  ui.style.transform = `scale(${ku})`;
+  ui.classList.toggle('compact', lh < 640 || lw < 900);
+  ui.classList.toggle('narrow', lw < 760); // nejmenší telefony: méně údajů v hodinách
+  Mobile.check();
 }
 
 function boot() {
@@ -1245,8 +1304,15 @@ function boot() {
   buildRooms();
   G.canvas = $('game');
   G.ctx = G.canvas.getContext('2d');
+  document.body.classList.toggle('touch', Mobile.touch);
+  document.body.classList.toggle('ios', Mobile.ios && !window.navigator.standalone);
+  document.body.classList.toggle('fs-ok', Mobile.canFullscreen());
   resize();
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 250));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+  // iOS Safari: zabránit zoomu gestem
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
   initInput();
   UI.init();
   // na pozadí menu běží živá kancelář
@@ -1257,7 +1323,7 @@ function boot() {
   const loop = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    update(dt);
+    if (!Mobile.portrait) update(dt); // na výšku hra stojí
     if (G.room) Sound.update(dt, { room: G.room, camX: G.cam.x, px: G.player ? G.player.x : 0, time: G.time, mode: G.mode });
     render();
     requestAnimationFrame(loop);

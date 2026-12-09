@@ -85,7 +85,7 @@ const Desk = {
              <button class="dk-btn" data-dk="login">Přihlásit se</button>`}
         <div class="dk-msg">${esc(this.msg)}</div>
         ${pc.hint ? `<div class="dk-hint">Nápověda k heslu: ${esc(U.val(pc.hint, api))}</div>` : ''}
-        <button class="dk-link" data-dk="close">Odejít od počítače (Esc)</button>
+        <button class="dk-link" data-dk="close">Odejít od počítače <span class="kbd-hint">(Esc)</span></button>
         <div class="dk-brand">CORPORA OS · build 1998.11 · „Synergie na dosah ruky“</div>
       </div>`;
       const inp = $('dk-pass');
@@ -116,7 +116,7 @@ const Desk = {
         <span class="dk-spacer"></span>
         <span class="dk-who">${esc(this.user || '')}</span>
         ${pc.stay ? '' : '<button class="dk-tb" data-dk="logout">Odhlásit</button>'}
-        <button class="dk-tb" data-dk="close">Odejít (Esc)</button>
+        <button class="dk-tb" data-dk="close">Odejít <span class="kbd-hint">(Esc)</span></button>
         <span class="dk-clock">${api.timeStr}</span>
       </div>`;
   },

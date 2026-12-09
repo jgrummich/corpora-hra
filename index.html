@@ -2,13 +2,27 @@
 <html lang="cs">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Corpora">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
   <title>Corpora – kancelářská adventura</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Herní plátno: pevných 1280×720, zmenšuje se celé -->
   <div id="stage">
     <canvas id="game"></canvas>
+  </div>
+
+  <!-- Vrstva ovládání: vlastní měřítko (nikdy pod čitelnou mez), respektuje výřezy displeje -->
+  <div id="ui-frame">
+  <div id="ui">
 
     <!-- HUD -->
     <div id="hud" class="hidden">
@@ -47,7 +61,7 @@
       <div class="rel-panel">
         <div class="rel-head"><b>EVIDENCE MEZILIDSKÝCH VZTAHŮ</b><span>formulář V-7 · důvěrné · HR</span></div>
         <div id="rel-list"></div>
-        <div class="rel-foot"><span id="rel-sum"></span><button class="lift-small" onclick="Rel.close()">Zavřít (Esc)</button></div>
+        <div class="rel-foot"><span id="rel-sum"></span><button class="lift-small" onclick="Rel.close()">Zavřít <span class="kbd-hint">(Esc)</span></button></div>
       </div>
     </div>
 
@@ -62,7 +76,7 @@
         <div id="lift-note"></div>
         <div class="lift-foot">
           <button class="lift-small" onclick="Lift.allButtons()">Zmáčknout všechno</button>
-          <button class="lift-small" onclick="Lift.close()">Zavřít (Esc)</button>
+          <button class="lift-small" onclick="Lift.close()">Zavřít <span class="kbd-hint">(Esc)</span></button>
         </div>
       </div>
     </div>
@@ -76,6 +90,8 @@
         <button data-act="continue" id="btn-continue" class="btn">Pokračovat</button>
         <button data-act="settings" class="btn">Nastavení</button>
         <button data-act="help" class="btn">Ovládání</button>
+        <button data-act="fullscreen" class="btn fs-btn">⛶ Celá obrazovka</button>
+        <p class="ios-tip">Tip pro iPhone: <b>Sdílet → Přidat na plochu</b>. Pak hra poběží přes celou obrazovku.</p>
       </div>
     </div>
 
@@ -98,6 +114,7 @@
         <button data-act="save" class="btn">Uložit hru</button>
         <button data-act="settings" class="btn">Nastavení</button>
         <button data-act="help" class="btn">Ovládání</button>
+        <button data-act="fullscreen" class="btn fs-btn">⛶ Celá obrazovka</button>
         <button data-act="mainmenu" class="btn">Hlavní menu</button>
       </div>
     </div>
@@ -106,7 +123,7 @@
     <div id="scr-settings" class="overlay hidden">
       <div class="panel">
         <h2>Nastavení</h2>
-        <label class="row">Délka pracovního dne (8–17 h)
+        <label class="row">Délka pracovního dne
           <select id="set-day">
             <option value="3">3 minuty</option>
             <option value="9">9 minut</option>
@@ -125,7 +142,7 @@
         <label class="row">Postupné vypisování textu v dialozích <input type="checkbox" id="set-typing"></label>
         <label class="row">Zvuky a hudba <input type="checkbox" id="set-sound"></label>
         <label class="row">Hlasitost <input type="range" id="set-volume" min="0" max="100" step="5"></label>
-        <label class="row">Ladění (průchozí mřížka) <input type="checkbox" id="set-debug"></label>
+        <label class="row desk-only">Ladění (průchozí mřížka) <input type="checkbox" id="set-debug"></label>
         <button data-act="back" class="btn primary">Zpět</button>
       </div>
     </div>
@@ -134,7 +151,16 @@
     <div id="scr-help" class="overlay hidden">
       <div class="panel">
         <h2>Ovládání</h2>
-        <ul class="help">
+        <ul class="help touch-only">
+          <li><b>Klepnutí</b> na podlahu – chůze</li>
+          <li><b>Klepnutí</b> na postavu, předmět nebo dveře – dojít a promluvit / použít</li>
+          <li><b>Žluté tlačítko vpravo dole</b> – akce s nejbližší věcí</li>
+          <li><b>Klepnutí do textu</b> – přeskočit vypisování dialogu</li>
+          <li><b>Klepnutí na předmět v inventáři</b> – popis předmětu</li>
+          <li><b>Klepnutí na úkol</b> vlevo nahoře – rozbalit všechny úkoly</li>
+          <li><b>☰</b> – pauza, uložení a nastavení · <b>👥</b> – vztahy s kolegy</li>
+        </ul>
+        <ul class="help desk-only">
           <li><b>Klik myší</b> – chůze / interakce s postavou, předmětem nebo dveřmi</li>
           <li><b>WASD / šipky</b> – chůze klávesnicí</li>
           <li><b>E / mezerník</b> – interakce s nejbližší věcí</li>
@@ -157,6 +183,14 @@
         <button data-act="mainmenu" class="btn">Hlavní menu</button>
       </div>
     </div>
+  </div>
+  </div>
+
+  <!-- Na telefonu na výšku: výzva k otočení -->
+  <div id="rotate" class="hidden">
+    <div class="rot-phone"><i></i></div>
+    <b>Otoč telefon na šířku</b>
+    <p>Corpora se hraje na šířku.<br>Kancelářská realita je taky široká.</p>
   </div>
 
   <script src="js/engine.js"></script>
