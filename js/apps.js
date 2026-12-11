@@ -102,6 +102,7 @@ const Desk = {
     el.innerHTML = `<div class="dk-desktop">
         <div class="dk-wall">CORPORA<small>${esc(U.val(pc.motto, api) || 'více za méně')}</small></div>
         <div class="dk-icons">${icons.map((i) => `<button class="dk-icon" data-dk="icon" data-k="${i.key}"><span>${i.icon}</span>${esc(i.label)}</button>`).join('')}</div>
+        ${pc.virus ? this.virus() : ''}
         ${this.win ? this.window() : ''}
         ${this.compose ? this.composeBox() : ''}
         ${this.alert ? `<div class="dk-modal"><div class="dk-win dk-compose dk-alert">
@@ -119,6 +120,17 @@ const Desk = {
         <button class="dk-tb" data-dk="close">Odejít <span class="kbd-hint">(Esc)</span></button>
         <span class="dk-clock">${api.timeStr}</span>
       </div>`;
+  },
+  /** Zavirovaná plocha: vyskakovací chyby a slečny, co se procházejí po liště. */
+  virus() {
+    const errs = [
+      ['Chyba 0x0000BEER', 'Systém zjistil, že je pátek. Pokračovat?'],
+      ['VYHRÁL JSTE!!!', 'Jste 1 000 000. návštěvník. Klikněte pro iPhone.'],
+      ['Windows', 'Soubor HORKE_FOTKY_2019.exe se nepodařilo smazat. Byl zkopírován 47×.'],
+      ['Antivirus (zkušební verze)', 'Licence vypršela v roce 2011. Ochrana je nyní „na důvěru“.'],
+    ];
+    return `<div class="dk-virus">${errs.map(([t, m], i) => `<div class="dk-err" style="left:${18 + i * 14}%;top:${8 + (i % 2) * 22 + i * 6}%"><div class="dk-title"><span>⚠ ${esc(t)}</span><button tabindex="-1">✕</button></div><p>${esc(m)}</p></div>`).join('')}
+      <div class="dk-walk"><span>💃</span><span>👙</span><span>💃</span></div></div>`;
   },
   window() {
     if (this.win === 'outlook') {
@@ -207,6 +219,53 @@ const Desk = {
       }
     }
     if (G.mode === 'desktop') this.render();
+  },
+};
+
+// ---------------------------------------------------------------------
+//  DETAIL PŘEDMĚTU – přes celou obrazovku, zavírá se křížkem (nebo Esc)
+//  Předmět v data.js má detail: 'idPohledu'; pohledy jsou v Detail.views.
+// ---------------------------------------------------------------------
+const Detail = {
+  open(id) {
+    const it = D.items[id];
+    const view = it && this.views[it.detail];
+    if (!view) return;
+    G.mode = 'detail';
+    G.player.stop();
+    $('detail-body').innerHTML = view(api);
+    $('detail-title').textContent = it.name;
+    $('detail').classList.remove('hidden');
+  },
+  close() { $('detail').classList.add('hidden'); if (G.mode === 'detail') G.mode = 'play'; },
+  views: {
+    // plakát Arnolda: kulturistická póza, červenou fixou zakroužkovaný biceps
+    arnold: () => `<svg viewBox="0 0 600 820" class="poster-svg" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="pbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2b4a"/><stop offset="1" stop-color="#0c1220"/></linearGradient>
+      <radialGradient id="spot" cx="0.5" cy="0.35" r="0.6"><stop offset="0" stop-color="#f6c66b" stop-opacity=".45"/><stop offset="1" stop-color="#f6c66b" stop-opacity="0"/></radialGradient></defs>
+      <rect width="600" height="820" fill="url(#pbg)"/><rect width="600" height="820" fill="url(#spot)"/>
+      <text x="300" y="78" text-anchor="middle" font-family="Impact, Arial Black, sans-serif" font-size="64" fill="#f2c14e" letter-spacing="6">NO PAIN</text>
+      <text x="300" y="138" text-anchor="middle" font-family="Impact, Arial Black, sans-serif" font-size="64" fill="#f2c14e" letter-spacing="6">NO GAIN</text>
+      <g fill="#c98a5e" stroke="#7a4a2c" stroke-width="3">
+        <ellipse cx="300" cy="560" rx="70" ry="110"/>
+        <path d="M205 330 Q300 280 395 330 L420 470 Q300 520 180 470 Z"/>
+        <path d="M205 335 Q150 330 120 300 Q95 260 110 215 Q125 185 150 205 Q160 250 185 270 Q205 285 215 300 Z"/>
+        <ellipse cx="128" cy="240" rx="38" ry="30"/>
+        <path d="M395 335 Q450 330 480 300 Q505 260 490 215 Q475 185 450 205 Q440 250 415 270 Q395 285 385 300 Z"/>
+        <ellipse cx="472" cy="240" rx="38" ry="30"/>
+        <circle cx="112" cy="190" r="22"/><circle cx="488" cy="190" r="22"/>
+        <rect x="272" y="262" width="56" height="44" rx="12"/>
+        <ellipse cx="300" cy="225" rx="48" ry="56"/>
+      </g>
+      <path d="M252 205 Q300 160 348 205 Q340 180 300 172 Q260 180 252 205 Z" fill="#3b2414"/>
+      <g stroke="#7a4a2c" stroke-width="3" fill="none"><path d="M280 220 h14 M306 220 h14"/><path d="M284 252 Q300 262 316 252"/><path d="M300 360 v90 M250 395 h100 M255 430 h90"/></g>
+      <path d="M232 470 L300 500 L368 470 L380 640 L300 650 L220 640 Z" fill="#1d1d1d"/>
+      <path d="M240 640 L232 800 L285 800 L300 660 L315 800 L368 800 L360 640 Z" fill="#c98a5e" stroke="#7a4a2c" stroke-width="3"/>
+      <ellipse cx="472" cy="240" rx="72" ry="62" fill="none" stroke="#e11d1d" stroke-width="7" stroke-dasharray="380 30" transform="rotate(-12 472 240)"/>
+      <path d="M520 300 q30 40 10 80" stroke="#e11d1d" stroke-width="6" fill="none"/>
+      <text x="480" y="410" text-anchor="middle" font-family="Comic Sans MS, Segoe Print, cursive" font-size="34" fill="#e11d1d" transform="rotate(-8 480 410)">BICEPS!!!</text>
+      <text x="300" y="790" text-anchor="middle" font-family="Impact, Arial Black, sans-serif" font-size="40" fill="#fff" letter-spacing="10">ARNOLD</text>
+    </svg>`,
   },
 };
 

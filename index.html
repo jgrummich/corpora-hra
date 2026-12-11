@@ -65,6 +65,14 @@
       </div>
     </div>
 
+    <!-- DETAIL PŘEDMĚTU (plakát, dopis…) -->
+    <div id="detail" class="overlay hidden" onclick="if (event.target === this) Detail.close()">
+      <div class="detail-panel">
+        <div class="detail-head"><b id="detail-title"></b><button class="detail-x" onclick="Detail.close()" title="Zavřít">✕</button></div>
+        <div id="detail-body"></div>
+      </div>
+    </div>
+
     <!-- MONITOR POČÍTAČE -->
     <div id="desktop" class="hidden"></div>
 

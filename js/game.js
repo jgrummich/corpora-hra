@@ -155,6 +155,7 @@ const G = {
   cam: { x: 0, y: 0 }, mouse: { x: 0, y: 0, in: false }, hover: null, keys: {},
   bubbles: new Map(), marker: null, fade: 0, fadeDir: 0, fadeCb: null, pending: null, near: null,
   roomLabelT: 0, textScale: 1,
+  selItem: null, useItem: null, invOffset: 0, // inventář: vybraný předmět, předmět k použití, posun slotů
 };
 
 // ---------------------------------------------------------------------
@@ -184,8 +185,16 @@ const api = {
   npcPlace: (id, room, x, y) => { const a = G.npcs[id]; if (a) { a.stop(); a.room = room; a.x = x; a.y = y; } },
   /** Pošle NPC zpátky tam, kde má podle rozvrhu být. */
   npcResume: (id) => { const a = G.npcs[id]; if (!a) return; const i = schedIndex(a.def, api.hour); a.schedIdx = i; if (i >= 0) npcGo(a, sched(a.def)[i]); },
+  /** Pošle NPC dojít na místo ve stejné místnosti (např. nervózní přecházení). */
+  npcWalk: (id, x, y) => { const a = G.npcs[id]; if (a && a.room !== 'home') a.walkTo(x, y); },
+  /** Stojí NPC (nikam nejde)? */
+  npcIdle: (id) => { const a = G.npcs[id]; return !a || !a.path.length; },
   /** NPC v dané místnosti (pro kreslení průhledu přes sklo apod.). */
   npcsIn: (room) => Object.values(G.npcs).filter((a) => a.room === room),
+  /** Právě vybraný předmět v inventáři (nebo null). */
+  get selItem() { return G.selItem; },
+  /** Zruší výběr předmětu v inventáři. */
+  deselect: () => Inv.select(null),
   /** Zvukový efekt (viz audio.js). */
   sfx: (name) => Sound.sfx(name),
   take: (id) => { G.state.inv = G.state.inv.filter((x) => x !== id); UI.refresh(); },
@@ -425,6 +434,10 @@ function approachNpc(n) {
 }
 
 function hotspotLabel(h) {
+  if (G.selItem) {
+    const it = D.items[G.selItem] || { name: G.selItem };
+    return { verb: `Použít: ${it.name} na`, name: h.kind === 'npc' ? h.ref.name : U.val(h.ref.name, api) };
+  }
   if (h.kind === 'npc') return { verb: 'Mluvit', name: h.ref.name };
   const o = h.ref;
   return { verb: o.verb || (o.to ? 'Jít' : 'Prozkoumat'), name: U.val(o.name, api) };
@@ -433,6 +446,7 @@ function hotspotLabel(h) {
 function interact(h, tries = 0) {
   G.marker = null;
   const p = G.player;
+  if (tries === 0) G.useItem = G.selItem; // předmět, který se použije po příchodu
   if (h.kind === 'npc') {
     const n = h.ref, ap = approachNpc(n);
     G.pending = { h, at: { x: n.x, y: n.y }, t: 0, tries };
@@ -454,13 +468,47 @@ function arrive(h, tries) {
     if (U.dist(p.x, p.y, n.x, n.y) > 190) { if (tries < 3) interact(h, tries + 1); return; }
     p.facing = n.x > p.x ? 1 : -1;
     n.facing = -p.facing;
+    if (G.useItem) return Inv.useOn(h);
     Dialog.start(n.def.dialog, n);
   } else {
     const o = h.ref;
     if (Math.abs(o.x - p.x) > 12) p.facing = o.x > p.x ? 1 : -1;
+    if (G.useItem) return Inv.useOn(h);
     useObject(o);
   }
 }
+
+// ---------------------------------------------------------------------
+//  Inventář: výběr předmětu, použití na věc/postavu, posouvání, detail
+//  Obsah: objekt/NPC má onItem(g, idPředmětu):
+//    true   – povedlo se, předmět zmizí z inventáře
+//    'keep' – povedlo se, předmět zůstává
+//    false / nic – nejde to (hráč to okomentuje)
+//  Předmět s detail: '…' se po kliknutí místo výběru zobrazí přes celou obrazovku.
+// ---------------------------------------------------------------------
+const Inv = {
+  FAIL: ['To k ničemu nepovede.', 'Tohle sem nepatří.', 'Ne. Prostě ne.', 'Zkusil jsem to. Nic se nestalo. Jako na poradě.'],
+  select(id) {
+    G.selItem = id && G.state.inv.includes(id) ? id : null;
+    G.useItem = null;
+    UI.refresh();
+  },
+  click(id) {
+    const it = D.items[id] || {};
+    if (it.detail) { this.select(null); return Detail.open(id); }
+    this.select(G.selItem === id ? null : id);
+  },
+  scroll(d) { G.invOffset += d; UI.refresh(); },
+  useOn(h) {
+    const item = G.useItem;
+    G.useItem = null;
+    const handler = h.kind === 'npc' ? h.ref.def.onItem : h.ref.onItem;
+    const res = handler ? handler(api, item) : false;
+    this.select(null);
+    if (res === true) api.take(item);
+    else if (!res) api.say(this.FAIL[Math.floor(Math.random() * this.FAIL.length)]);
+  },
+};
 
 function useObject(o) {
   if (o.to) {
@@ -704,19 +752,29 @@ const UI = {
     if (!G.state) return;
     const inv = $('inventory');
     inv.innerHTML = '';
-    for (const id of G.state.inv) {
+    if (G.selItem && !G.state.inv.includes(G.selItem)) G.selItem = null;
+    $('ui').classList.toggle('using-item', !!G.selItem); // nápověda „Použít: …“ se zvedne nad inventář
+    // viditelných slotů je omezeně, zbytek se posouvá šipkami
+    const slots = $('ui').classList.contains('narrow') ? 4 : $('ui').classList.contains('compact') ? 5 : 8;
+    const all = G.state.inv, n = all.length;
+    G.invOffset = U.clamp(G.invOffset, 0, Math.max(0, n - slots));
+    const arrow = (dir, on) => {
+      const b = document.createElement('button');
+      b.className = 'inv-arrow'; b.textContent = dir < 0 ? '◀' : '▶'; b.disabled = !on;
+      b.addEventListener('click', () => Inv.scroll(dir));
+      inv.appendChild(b);
+    };
+    if (n > slots) arrow(-1, G.invOffset > 0);
+    for (const id of all.slice(G.invOffset, G.invOffset + slots)) {
       const it = D.items[id] || { name: id, icon: '❔', desc: '' };
       const d = document.createElement('div');
-      d.className = 'inv-item';
-      d.innerHTML = `${it.icon}<div class="tip"><b>${it.name}</b>${it.desc || ''}</div>`;
-      // klepnutím se ukáže / schová popis (na dotyku nefunguje hover)
-      d.addEventListener('click', () => {
-        const was = d.classList.contains('show');
-        document.querySelectorAll('.inv-item.show').forEach((x) => x.classList.remove('show'));
-        if (!was) d.classList.add('show');
-      });
+      d.className = 'inv-item' + (G.selItem === id ? ' sel' : '') + (it.detail ? ' has-detail' : '');
+      const hintTxt = it.detail ? '<i>Klikni pro zobrazení</i>' : G.selItem === id ? '<i>Vybráno – klikni na věc nebo postavu</i>' : '';
+      d.innerHTML = `${it.icon}<div class="tip"><b>${it.name}</b>${it.desc || ''}${hintTxt ? '<br>' + hintTxt : ''}</div>`;
+      d.addEventListener('click', () => Inv.click(id));
       inv.appendChild(d);
     }
+    if (n > slots) arrow(1, G.invOffset + slots < n);
     const ob = $('objectives');
     ob.innerHTML = '';
     const objs = D.objectives(api);
@@ -877,6 +935,7 @@ function initInput() {
     else G.mouse.in = false;
     const h = hitTest(p.wx, p.wy, touch ? 14 * G.textScale : 0);
     if (h) { interact(h); return; }
+    if (G.selItem) Inv.select(null); // klik na podlahu zruší vybraný předmět
     G.pending = null;
     const grid = G.room.grid, t = grid.nearest(p.wx, p.wy);
     G.player.walkTo(t.x, t.y);
@@ -899,7 +958,9 @@ function initInput() {
       if (k === 'escape') Dialog.end();
       return;
     }
+    if (G.mode === 'detail') { if (k === 'escape') Detail.close(); return; }
     if (k === 'escape') {
+      if (G.mode === 'play' && G.selItem) { Inv.select(null); return; }
       if (G.mode === 'play') pause();
       else if (G.mode === 'paused') resume();
       else if (UI.current === 'scr-settings' || UI.current === 'scr-help') UI.action('back');

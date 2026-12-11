@@ -933,16 +933,90 @@ const Draw = (() => {
     // skříň, ze které prosvítá fialové světlo a roste „bazalka“
     growbox: {
       w: 110, h: 190, d: 34,
-      draw(c, o, t) {
+      draw(c, o, t, g) {
         const { x, y } = o, w = o.w, L = x - w / 2;
         shadow(c, x, y, w);
         box(c, L, y - 190, w, 190, '#4a3b2a', 3);
-        const glow = 0.55 + Math.sin(t * 2) * 0.1;
+        const lit = o.lit === undefined || U.val(o.lit, g);
+        const glow = lit ? 0.55 + Math.sin(t * 2) * 0.1 : 0.04;
         box(c, L + 46, y - 180, 18, 170, `rgba(190,90,255,${glow})`);     // pootevřené dveře
         box(c, L + 4, y - 184, 44, 178, '#5b4833', 2); box(c, L + 62, y - 184, 44, 178, '#5b4833', 2);
         for (let i = 0; i < 4; i++) { ell(c, x + Math.sin(i * 2) * 4, y - 150 + i * 36, 7, 4, '#2e9e4f'); line(c, x, y - 146 + i * 36, x, y - 132 + i * 36, '#2e7d32', 2); }
         c.fillStyle = `rgba(190,90,255,${glow * 0.18})`; c.beginPath(); c.ellipse(x, y - 90, 70, 110, 0, 0, Math.PI * 2); c.fill();
         box(c, L + 8, y - 120, 36, 16, '#f5f5f5', 2); text(c, 'BAZALKA', L + 26, y - 112, 6, '#333', 'center', 800);
+      },
+    },
+    // bedna s nářadím (o.screwdriver: je v ní ještě šroubovák?)
+    toolbox: {
+      w: 96, h: 64, d: 26,
+      draw(c, o, t, g) {
+        const { x, y } = o;
+        shadow(c, x, y, 96);
+        box(c, x - 46, y - 40, 92, 40, '#c0392b', 4);
+        box(c, x - 46, y - 46, 92, 10, '#a93226', 3);
+        box(c, x - 16, y - 58, 32, 6, '#555', 3); box(c, x - 16, y - 58, 4, 14, '#555'); box(c, x + 12, y - 58, 4, 14, '#555');
+        box(c, x - 30, y - 30, 60, 4, 'rgba(0,0,0,.2)');
+        // nářadí čouhá ven
+        line(c, x - 30, y - 46, x - 40, y - 70, '#8e979f', 4); box(c, x - 46, y - 76, 14, 8, '#56616d', 2); // klíč
+        line(c, x - 6, y - 46, x - 2, y - 74, '#6b4a30', 5); box(c, x - 8, y - 82, 14, 10, '#8e979f', 2);   // kladivo
+        if (U.val(o.screwdriver, g)) { line(c, x + 22, y - 46, x + 30, y - 66, '#c9ccd1', 3); box(c, x + 26, y - 82, 9, 18, '#f1c40f', 3); }
+      },
+    },
+    // jiskry létající z rozebraného počítače
+    sparks: {
+      w: 10, h: 10, d: 0,
+      draw(c, o, t, g) {
+        if (!U.val(o.on, g)) return;
+        const { x, y } = o;
+        for (let i = 0; i < 9; i++) {
+          const k = (t * 1.7 + i * 0.37) % 1, a = i * 2.4;
+          if (k > 0.6) continue;
+          const r = 8 + k * 60, px = x + Math.cos(a) * r, py = y - 20 + Math.sin(a) * r * 0.6 + k * k * 40;
+          circ(c, px, py, 2.4 * (1 - k), k < 0.3 ? '#fff6a0' : '#f39c12');
+        }
+        if (Math.floor(t * 3) % 4 === 0) ell(c, x, y - 16, 26, 16, 'rgba(255,240,150,.35)');
+      },
+    },
+    // jehličková tiskárna (o.paper: vyjela faktura?)
+    dotprinter: {
+      w: 110, h: 70, d: 30,
+      draw(c, o, t, g) {
+        const { x, y } = o;
+        box(c, x - 52, y - 40, 104, 40, '#d6d0be', 6);
+        box(c, x - 44, y - 50, 88, 12, '#bdb6a2', 3);
+        for (let i = 0; i < 6; i++) box(c, x - 40 + i * 14, y - 18, 8, 4, '#8a8576');
+        circ(c, x + 40, y - 14, 3, Math.floor(t * 2) % 2 ? '#3ddc84' : '#0d3d22');
+        // perforovaný papír ze skládanky
+        box(c, x - 36, y - 76, 72, 28, '#fbf8ee', 1);
+        for (let i = 0; i < 5; i++) { circ(c, x - 32, y - 72 + i * 6, 1.2, '#c9c3b0'); circ(c, x + 32, y - 72 + i * 6, 1.2, '#c9c3b0'); }
+        if (U.val(o.paper, g)) {
+          box(c, x - 30, y - 112, 60, 40, '#ffffff', 1);
+          text(c, 'FAKTURA', x, y - 104, 8, '#c0392b', 'center', 800);
+          for (let i = 0; i < 3; i++) box(c, x - 22, y - 96 + i * 7, 44 - i * 8, 2, '#999');
+        }
+      },
+    },
+    // dětské kuličkové počítadlo na stole (kreslí se na desku stolu, y = přední hrana stolu)
+    abacus: {
+      w: 50, h: 110, d: 0,
+      draw(c, o) {
+        const x = o.x, y = o.y - 74;
+        box(c, x - 22, y - 30, 4, 30, '#8a5a2b'); box(c, x + 18, y - 30, 4, 30, '#8a5a2b');
+        box(c, x - 24, y - 2, 48, 4, '#8a5a2b');
+        const cols = ['#e74c3c', '#f1c40f', '#2ecc71', '#3498db'];
+        for (let r = 0; r < 4; r++) {
+          line(c, x - 18, y - 24 + r * 6, x + 18, y - 24 + r * 6, '#555', 1);
+          for (let i = 0; i < 4; i++) circ(c, x - 14 + i * 5 + (r % 2) * 10, y - 24 + r * 6, 2.6, cols[r]);
+        }
+      },
+    },
+    // hromada faktur
+    paperstack: {
+      w: 70, h: 120, d: 0,
+      draw(c, o) {
+        const x = o.x, y = o.y - 74;
+        for (let i = 0; i < 14; i++) box(c, x - 26 + ((i * 7) % 5) - 2, y - 4 - i * 3, 52, 3, i % 3 ? '#fbf8ee' : '#f2e6c4');
+        box(c, x - 12, y - 52, 24, 8, '#c0392b', 2); text(c, '5 482', x, y - 48, 6, '#fff', 'center', 800);
       },
     },
     // hromada staré techniky

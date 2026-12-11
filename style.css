@@ -353,3 +353,38 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 /* během dialogu na malém displeji nepřekážet scéně */
 .compact.in-dialog #objectives, .compact.in-dialog #inventory, .compact.in-dialog #hint, .compact.in-dialog #room-name { display: none; }
 .narrow #toasts { top: 100px; }
+
+/* ---------- inventář: výběr, šipky, detail ---------- */
+#inventory { align-items: center; }
+.inv-item { cursor: pointer; }
+.inv-item.sel { border: 2px solid #f2c14e; box-shadow: 0 0 14px rgba(242,193,78,.7); background: rgba(60,48,18,.9); }
+.inv-item.sel .tip { display: block; }
+.inv-item.has-detail::after { content: "🔍"; position: absolute; right: -4px; bottom: -4px; font-size: 14px; }
+.inv-item .tip i { opacity: .75; font-size: 12px; }
+.inv-arrow { width: 34px; height: 58px; border-radius: 10px; border: 1px solid rgba(255,255,255,.15); background: rgba(18,22,30,.85); color: #f2c14e; font-size: 16px; cursor: pointer; }
+.inv-arrow:disabled { opacity: .3; cursor: default; }
+.compact .inv-arrow { height: 54px; width: 40px; }
+
+#detail { z-index: 6; }
+.detail-panel { position: relative; height: 94%; max-width: 94%; display: flex; flex-direction: column; background: #11151c; border: 1px solid rgba(255,255,255,.15); border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.6); overflow: hidden; }
+.detail-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 10px 8px 16px; background: rgba(255,255,255,.06); }
+.detail-x { width: 44px; height: 40px; border-radius: 10px; border: 0; background: #c0392b; color: #fff; font-size: 20px; cursor: pointer; }
+#detail-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 10px; }
+.poster-svg { height: 100%; max-width: 100%; display: block; border-radius: 6px; }
+
+/* ---------- zavirovaný počítač ---------- */
+.dk-virus { position: absolute; inset: 0; pointer-events: none; }
+.dk-err { position: absolute; width: 300px; background: #f4f5f7; border: 1px solid #56616d; border-radius: 4px; box-shadow: 0 8px 20px rgba(0,0,0,.45); color: #1d2126; animation: dkpop 4s ease-in-out infinite; }
+.dk-err:nth-child(2) { animation-delay: 1s; } .dk-err:nth-child(3) { animation-delay: 2s; } .dk-err:nth-child(4) { animation-delay: 3s; }
+.dk-err .dk-title { background: #c0392b; }
+.dk-err p { margin: 10px 12px 12px; font-size: 13px; }
+@keyframes dkpop { 0%, 8% { opacity: 0; transform: scale(.8); } 12%, 85% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+.dk-walk { position: absolute; bottom: 2px; left: 0; right: 0; height: 40px; overflow: hidden; }
+.dk-walk span { position: absolute; bottom: 0; font-size: 30px; animation: dkwalk 14s linear infinite; }
+.dk-walk span:nth-child(2) { animation-delay: -4.6s; } .dk-walk span:nth-child(3) { animation-delay: -9.3s; }
+@keyframes dkwalk { from { left: -40px; } to { left: 100%; } }
+
+/* vybraný předmět: nápověda „Použít: X na: Y“ nad inventářem, aby nezakrývala sloty */
+.using-item #hint { bottom: 96px; }
+.compact.using-item #hint { bottom: 82px; }
+.touch .using-item #hint, .touch.using-item #hint { bottom: 96px; }

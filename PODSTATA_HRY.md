@@ -24,7 +24,7 @@ Na začátku si hráč zadá jméno a ve vstupním dotazníku si zvolí **perky*
 | **Karma** | Odměna za slušnost a vtipné vedlejší akce: zalít fíkus, vrátit ukradenou čokoládu, zaujmout šéfa. Ubírají ji špinavé triky (zapálený karton ve ventilaci, krádež ze skříňky, obchod s Kájou). |
 | **Vztahy** | Rozhodnutí mají následky: kdo nahlásí ajťáky na HR, toho IT začne nenávidět (a „náhodou“ mu pustí povinné aktualizace). Kdo urazí asistentku ředitele, letí. |
 | **Perky** | Získávají se ve vstupním dotazníku. Ovlivňují staty, odemykají dialogy a nabízejí zkratky v úkolech. |
-| **Inventář** | Malé množství předmětů, které se předávají mezi postavami (hrnek → kafe → ajťák). |
+| **Inventář** | Neomezený počet předmětů. Když se nevejdou do viditelných slotů, posouvá se lišta šipkami po stranách. Předmět se použije tak, že na něj hráč klikne (zvýrazní se) a pak klikne na věc nebo postavu ve scéně. Když se to povede, předmět zmizí, pokud quest neurčí jinak. Klik do prázdna nebo Esc výběr zruší. Některé předměty (dopis, pohled, plakát) se po kliknutí otevřou přes celou obrazovku a zavírají se křížkem vpravo nahoře. Předměty se předávají i mezi postavami a některé po questu zmizí. |
 | **NPC s rozvrhem** | Kolegové mají denní rutinu. Chodí na oběd, na cigaretu i mezi patry, takže je nenajdeš pořád na stejném místě. |
 
 ### Zvuk
@@ -144,7 +144,12 @@ Vlevo výtah, uprostřed **prosklená stěna** a vpravo skleněné dveře do zas
 **Zasedací místnost**
 Stůl pro dvanáct lidí („sedí tu čtyři a mluví jeden“), flipchart s grafem, který roste, projektor se slajdem podle typu porady, barel s vodou a **videokonference** s IT, která se připojuje od března a funguje jen tehdy, když ji nikdo nepotřebuje.
 
-### 4. patro – vedení společnosti
+### 4. patro – účtárna
+Karta sem hráče nepustí, dokud mu patro neodblokuje někdo, kdo ví, kde účetní sedí (recepční Dana, opravář Navrátil, Ludmila nebo Vendula). Po vstupu: „Sakra, tady snad někdo obědval tresku nebo co… to je smrad.“
+- Tři účetní (Marcela, Jiřina, Hana) v sukních, bílých košilích, lodičkách a s brýlemi. Na stolech dětská počítadla a kalkulačky s páskou. „Děláme strašně důležitou práci, běžte za Bobanem.“
+- **Boban**, jediný muž v kolektivu, pátým rokem. Rostou mu prsa a sladil se mu cyklus s Jiřinou. Na stole hromada 5 482 faktur a hrnek čaje, ze kterého místo sáčku visí šňůrka od tamponu.
+
+### 5. patro – vedení společnosti
 
 **Předsíň ředitele**
 Výtah ústí rovnou do předsíně. Vlevo je výtah, uprostřed stůl asistentky Venduly a vpravo dveře do ředitelny („ING. VRÁNA“).
@@ -174,6 +179,9 @@ Kancelář bez oken a pořádný bordel. Pracuje tu pět ajťáků, většinu pr
 - *Serverovna* v rohu: servery „PROD-02“ a „AI – NEVYPÍNAT“ a mezi nimi **basy piva** („chlazení serverů“ na faktuře).
 - Tabule „UPTIME 99,9 % (zbytek: pondělí)“ a „Pingpong turnaj – finále v pátek v 9:00 (pracovní doba)“.
 - Na stole Káji stojí vitrína s trofejemi a jedním volným místem.
+
+**Kumbál opraváře** (dveře „SERVIS“ z chodby před IT)
+Regály s izolepou a prázdnou krabicí „ZÁŘIVKY“, kalendář s auty a slečnami z roku 2019, cedule „ZÁKAZ KOUŘENÍ“ s plným popelníkem pod ní. Na stole Navrátilův počítač (heslo „lakatos67“), který je beznadějně zavirovaný: vyskakují chybová hlášení a po liště se procházejí tanečnice. V rohu rachotí jehličková tiskárna.
 
 **Úklidová komora**
 Regály s čisticími prostředky, kbelík s mopem, „který je starší než výtah“, a krabice **ztráty a nálezy** s věcmi z vánočního večírku 2019. Hlídá ji uklízečka Božena.
@@ -221,6 +229,12 @@ Strážkyně předsíně ve 3. patře. Je přísná, sebevědomá a „ví, kdo 
 ### Uklízečka Božena – úklid
 Starší, robustní a nic ji nepřekvapí („Já nečumím. Já vidím špínu.“). Obchází budovu (komora, chodba, recepce, sklep) a hlídá ztráty a nálezy. Když se jí hráč přizná, pro koho to je, podprsenku z vánočního večírku mu dá sama: „Kája to taky nepozná.“
 
+### Opravář Navrátil – externí servis výpočetní techniky
+Montérky, knír, pupek. „Vím přesně, co tomu je – je to rozbitý.“ Na počítač z personálního nedá dopustit („procesor 486, GeForce 2 a SoundBlaster – tomuhle ti kluci dole nerozumí“). Kuřák, ale jen když se nedívá Ludmila. Kdo vydrží jeho stesky, má v něm kamaráda.
+
+### Boban a účetní Marcela, Jiřina a Hana
+Účtárna ve 4. patře. Účetní „dělají strašně důležitou práci“ a všechno posílají za Bobanem. Boban je pátým rokem jediný muž v kolektivu a za jídlo udělá cokoliv, třeba i přednostní proplacení faktury.
+
 ### Ajťák Sam a ajťák Vítek
 Sam dělá „infrastrukturu“, tedy těží bitcoiny („Elektřinu platí firma, teplo má sklep, zisk mám já. Synergie.“). Vítek dělá „botaniku“ ve skříni s fialovým světlem („Jsou citlivé na stres.“). Počítač hráči nespraví ani jeden.
 
@@ -240,7 +254,7 @@ Starý harcovník, který „pracuje tu od dob státní tiskárny“ a tiskárny
 ### Začátek: recepce, HR, front office
 
 1. **Ohlas se na recepci.** Dokud to hráč neudělá, nikam ho nepustí: výtah má mrtvá tlačítka a u zadních dveří na něj Dana zavolá. Dana zjistí, že nováček nemá kartičku, a odblokuje mu výtah jen do 1. patra.
-2. **Vstupní pohovor u Ludmily** (1. patro). Výběr perků a zaměstnanecká karta. Karta pustí výtahem jen do některých pater: vedení ve 4. patře je „pouze na pozvání“. Ludmila pošle hráče za vedoucím na front office.
+2. **Vstupní pohovor u Ludmily** (1. patro). Výběr perků a zaměstnanecká karta. Karta pustí výtahem jen do některých pater: vedení v 5. patře je „pouze na pozvání“. Ludmila pošle hráče za vedoucím na front office.
 3. **Seznam se s Dušanem** (2. patro, kukaň vpravo). Dušan hráče falešně srdečně přivítá, vysvětlí, kdy jsou porady, zavolá si Frantu a přikáže mu nováčka zaškolit. Franta řekne: „Běž si sednout na svoje místo, já za tebou dojdu.“
 
 ### Quest „Zaškolení“
@@ -264,9 +278,9 @@ Ve všech případech se hráč dozví, že IT dává nováčkům výchozí hesl
 
 ### Quest „Report“
 
-Hned po zaškolení zazvoní hráči na stole telefon. Volá Dušan: ředitel Vrána potřebuje report, Dušan na to „nemá kapacitu“, takže to má hráč vyřešit za něj. Tím se hráči odemkne 4. patro.
+Hned po zaškolení zazvoní hráči na stole telefon. Volá Dušan: ředitel Vrána potřebuje report, Dušan na to „nemá kapacitu“, takže to má hráč vyřešit za něj. Tím se hráči odemkne 5. patro.
 
-1. **Zajdi za ředitelem** (4. patro). Zadá čtvrtletní report do 17:00 (při zadání po 13:00 do druhého dne).
+1. **Zajdi za ředitelem** (5. patro). Zadá čtvrtletní report do 17:00 (při zadání po 13:00 do druhého dne).
 2. **Vrať se k počítači.** Najednou je na něm modrá smrt.
 3. **Rozchoď počítač** – IT řetězec (viz níže).
 4. **Napiš report** (1 h, s archivem z HR jen 20 min, s nepřátelským IT o 20 min víc).
@@ -299,11 +313,27 @@ Hned po zaškolení zazvoní hráči na stole telefon. Volá Dušan: ředitel Vr
 
 Začíná ráno po dni, kdy hráč odevzdal report. Franta má ten den sick day („vylil se jak kytka“) a v budově není. Jakmile hráč dorazí na front office, Dušan si ho zavolá do kukaně: Franta má otevřený největší případ kvartálu, Kalous & syn, a hráč ho má dotáhnout. Všechny informace jsou ve Frantově e-mailu a Dušan slíbí, že zavolá na IT, ať mu je přepošlou („zkusím nezapomenout“). Otázka „Co tady vlastně děláme?“ stojí karmu −1 („Na takový blbý otázky fakt nemám čas.“).
 
-V hráčově poště nic není: Dušan na IT zapomněl a teď nemá čas (zvoní mu telefon, zatahuje žaluzie). Cesty k řešení:
-- **Frantův počítač:** Franta není v práci, takže k jeho stolu se dá. Heslo je „muzroku“. V poště jsou urgence od Ing. Kalouse (nabídka slíbená „do pátku“, nevědí, kterého) a Frantova odpověď „pošlu nabídku hned po schůzce s klientem“. Přečtením se hráč dozví podklady k případu.
-- **Přemluvit IT, ať maily přepošlou:** zatím nenadefinováno.
+V hráčově poště nic není: Dušan na IT zapomněl a teď nemá čas (zvoní mu telefon, zatahuje žaluzie). Na personálním mezitím **opravář Navrátil** (montérky, knír, pupek) opravuje starý počítač, z něhož létají jiskry. Ludmila za ním nervózně přechází: „Jestli to neopraví, tak neodejdou mzdy, ty se totiž počítají v systému, který jede jenom v DOSu.“
 
-Jak hráč heslo zjistí a co bude po získání podkladů, se teprve připravuje.
+**Cesta A: Frantův počítač.** Heslo je „biceps“ a hráč ho zjistí z plakátu v zamčeném šuplíku Frantova stolu.
+1. Šuplík se dá otevřít jen šroubovákem z Navrátilovy bedny s nářadím. Když je opravář u bedny, ozve se „Na to nehrab!“ a na prosbu o páčidlo odsekne „Myslíš si, že jsem snad půjčovna nářadí?“.
+2. Kuřák ho může pozvat na cigaretu. Navrátil ale nepůjde, dokud za ním stojí Ludmila („…tak Ludmile praskne žilka“). Hráč proto Ludmile prozradí, že se v kuchyňce na front office probírají drby o Dušanovi. Ludmila tam na hodinu odběhne a kolegové z front office taky. V kuchyňce se pak střídají drby nad hlavami.
+3. Druhá výzva už zabere: v kuřárně stojí Navrátil s Novákem a následuje útrpně dělnický rozhovor (žena a garáž, drahé pivo, zánět na zadku, věčně rozbitý počítač).
+   - **Odbýt ho** (nebo odejít): Navrátil se urazí (vztah na minimum) a zůstane kouřit ještě půl hodiny. Mezitím si hráč vezme šroubovák z bedny („Sakra, páčidlo ani šperhák tady nejsou. Tak vezmu aspoň šroubovák.“).
+   - **Vydržet** (hodina času): z Navrátila je kamarád. Šroubovák půjčí sám („Půjč si, co chceš, ale jmenuje se to Navrátil.“).
+4. Šroubovák použitý na šuplík (inventář → šuplík) zmizí a v šuplíku je plakát Arnolda Schwarzeneggera. Po kliknutí v inventáři se otevře přes celou obrazovku: „NO PAIN, NO GAIN“ a červenou fixou zakroužkovaný biceps.
+5. Na Frantově počítači je v koši spousta fotek z posilovny. V poště je pošťuchování s Dušanem o mrtvém tahu a poptávka Ing. Kalouse: Kalous & syn chce pro celou síť poboček 1 000 ks Pterodaktylu a ptá se na cenu a slevu, jinak koupí od konkurenční Pocory. Přečtením se poptávka přepošle do hráčova Outlooku.
+
+**Cesta B: IT.**
+1. Ajťáci maily přeposlat nemůžou, řeší „bezpečnostní incident“: praskla zářivka v lampě na bazalku. Když hráč nabídne pomoc: „Když seženeš zářivku, přepošleme ti to. Spěchej, kytky nerostou.“
+2. V kumbálu opraváře zářivky došly. Navrátil poradí: „Objednej z mýho počítače, heslo je lakatos67.“
+3. Objednávka na zavirovaném počítači vytiskne na jehličkové tiskárně fakturu.
+4. Fakturu je potřeba proplatit v účtárně (4. patro). Kudy tam, poradí Dana, Navrátil, Ludmila nebo Vendula a odblokují kartu.
+5. Boban má před sebou 5 482 faktur. Přednostně ji proplatí za pořádné jídlo. To je v lednici v kuchyňce: krabička „VENDULA – NESAHAT“.
+6. Po proplacení čeká na recepci u Dany balíček („Fíha, to je rychlost!“).
+7. Se zářivkou v IT lampa znovu svítí a IT poptávku přepošle.
+
+Oběma cestami se poptávka dostane do hráčova Outlooku a začne podúkol **„Zjistit cenu Pterodaktylu“**. Jeho obsah se teprve připravuje.
 
 ### Porady (od druhého dne)
 - **Kdy:** úterý briefing, středa brainstorming, čtvrtek retrospektiva. Vždy 9:00–10:00 v zasedací místnosti ve 3. patře. Vede je Dušan, zapisuje Šárka, chodí celý front office, Ludmila a Bára; IT je „připojeno“ videokonferencí.

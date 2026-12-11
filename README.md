@@ -20,6 +20,7 @@ npx http-server web -p 8080
 | Interakce (mluvit, použít, jít) | klik na postavu, předmět nebo dveře / **E** u nejbližší věci |
 | Volba v dialogu | klik / klávesy **1–9** |
 | Přeskočit vypisování textu | mezerník / Enter / klik do textu |
+| Použití předmětu | klik na předmět v inventáři (zvýrazní se), pak klik na věc nebo postavu; klik do prázdna nebo **Esc** výběr zruší |
 | Pauza / konec dialogu | **Esc** |
 | Vývojářská konzole | **F2** (perky, staty, flagy, teleport, posun času) |
 
@@ -32,7 +33,7 @@ Hra se hraje na šířku. Telefon na výšku ukáže výzvu k otočení a hra me
 | Chůze | klepnutí na podlahu |
 | Interakce | klepnutí na postavu, předmět nebo dveře (prst se trefí i kousek vedle) |
 | Akce s nejbližší věcí | žluté tlačítko vpravo dole (místo klávesy E) |
-| Popis předmětu v inventáři | klepnutí na předmět |
+| Použití předmětu | klepnutí na předmět v inventáři (zvýrazní se), pak na věc nebo postavu |
 | Všechny úkoly | klepnutí na úkol vlevo nahoře |
 | Pauza, uložení, nastavení | ☰ vpravo nahoře |
 
@@ -76,7 +77,11 @@ web/
 
 **Dialog**: uzly s `text` (řetězec, funkce nebo pole řádků, které se vypíšou postupně), `choices` a `do`. Volba může mít `if` (podmínka), `once`, `reply` (odpověď a návrat k volbám) nebo `next` (přechod na jiný uzel). Volba „Ukončit rozhovor“ se přidává automaticky.
 
-Ve všech funkcích máš k dispozici API `g`: flagy (`g.f`, `g.set`, `g.add`), inventář (`g.has`, `g.give`, `g.take`), perky (`g.perk`, `g.addPerk`), staty (`g.stat`, `g.mod`, `g.setStat`), čas (`g.hour`, `g.advance`), `g.goto`, `g.name` (jméno hráče), `g.company`, `g.say`, `g.toast` a `g.endDay`.
+Ve všech funkcích máš k dispozici API `g`: flagy (`g.f`, `g.set`, `g.add`), inventář (`g.has`, `g.give`, `g.take`), perky (`g.perk`, `g.addPerk`), staty (`g.stat`, `g.mod`, `g.setStat`), čas (`g.hour`, `g.advance`), `g.goto`, `g.name` (jméno hráče), `g.company`, `g.say`, `g.toast` a `g.endDay`. Postavy se dají poslat jinam přes `g.npcPlace`, `g.npcResume` a `g.npcWalk(id, x, y)` (chůze po místnosti; `g.npcIdle(id)` řekne, jestli stojí).
+
+**Inventář**: předmět v `items` má `name`, `icon`, `desc` a volitelně `detail: 'klíč'`: pak se po kliknutí otevře přes celou obrazovku pohled z `Detail.views` v `apps.js` (např. plakát `arnold`). Kliknutí na jiný předmět ho vybere a hráč ho pak použije na věc nebo postavu. Věc ve scéně i postava (v `npcs`) může mít `onItem(g, idPředmětu)`: vrací `true` (povedlo se, předmět zmizí), `'keep'` (povedlo se, předmět zůstane), jinak hráč řekne, že to nejde. Lišta ukazuje 8 slotů (5 na mobilu na šířku, 4 na úzkém displeji) a zbytek se posouvá šipkami.
+
+**Časová okna v rozvrhu**: `windowed(rozvrh, (g) => ({ from, to, place }))` dočasně pošle postavu jinam (Ludmila na drby do kuchyňky, opravář na cigaretu) a pak ji vrátí do běžného rozvrhu.
 
 **Přístup kartou**: `floorAccess(g, room)` vrací `true`, nebo text s důvodem, proč výtah do patra nepustí (bez ohlášení na recepci nikam, bez karty jen na personální, vedení až na pozvání). Dveře se zamykají přes `locked`.
 
@@ -102,7 +107,8 @@ Převzato z Godot verze (`Corpora`) a z prototypu `Corpora_poc`, pak rozšířen
 - dialogové okno: konverzace vlevo, volby vpravo, portrét mluvčího
 - inventář, úkoly, karma, ukládání do `localStorage` (automaticky i ručně)
 - *z Corpora_poc:* zadání jména hráče, firma Corpora a.s., HR Ludmila Zahořklá se vstupním dotazníkem, perky Ranní ptáče / Sova a Kuřák / Nekuřák, postupné vypisování textu, vývojářská konzole a lokace podle dokumentace (personální oddělení s blikajícími zářivkami, kávovarem „jen pro HR“, nástěnkou, šuplíkem s čokoládou a starým počítačem s archivem; kuřárna za budovou)
-- šest podlaží propojených výtahem s ovládacím panelem: 4 vedení, 3 zasedací patro s prosklenou meetingovkou, −1 suterén (chodba před IT, IT oddělení, úklidová komora), P přízemí (recepce se zdí zaměstnanců měsíce, kuřárna, servisní ulička), 1 personální, 2 front office (kancelář, kukaň vedoucího, chodba ke kuchyňce), 3 vedení (předsíň s asistentkou, kancelář ředitele)
+- sedm podlaží propojených výtahem s ovládacím panelem: 5 vedení (předsíň s asistentkou, kancelář ředitele), 4 účtárna, 3 zasedací patro s prosklenou meetingovkou, 2 front office (kancelář, kukaň vedoucího, chodba ke kuchyňce), 1 personální, P přízemí (recepce se zdí zaměstnanců měsíce, kuřárna, servisní ulička), −1 suterén (chodba před IT, IT oddělení, úklidová komora, kumbál opraváře)
+- inventář bez omezení se šipkami, používání předmětů na věci a postavy (`onItem`) a předměty s náhledem přes celou obrazovku
 - IT quest podle původního nápadu: helpdesk s hlasovým automatem, IT ve sklepě se skenerem obličeje, dvě cesty dovnitř (fotka šéfa IT, nebo kouř z kartonu ve vyústění ventilační šachty) a několik způsobů opravy (ticket + kafe, Kájova „protislužba“, nahlášení na HR, nebo vyhazov)
 - konec hry: `onDayEnd` může vrátit `final: true` (např. vyhazov), pak se nenabízí další den a uložená hra se smaže
 - zvuk bez jediného souboru: všechno se syntetizuje přes Web Audio API (šum, oscilátory, filtry). Hlasitost a vypnutí zvuku jsou v nastavení. Zvuk se spustí po prvním kliknutí, dřív ho prohlížeč nepovolí.
