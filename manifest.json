@@ -1,7 +1,7 @@
 {
   "name": "Corpora – kancelářská adventura",
   "short_name": "Corpora",
-  "description": "Kancelářská point & click adventura o přežití prvního pracovního dne.",
+  "description": "Kancelářská point & click adventura o přežití v korporátu.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

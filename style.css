@@ -19,7 +19,6 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 #clock { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 18px; background: rgba(18, 22, 30, 0.8); border-radius: 14px; border: 1px solid rgba(255,255,255,.12); display: flex; align-items: center; gap: 14px; white-space: nowrap; }
 #clock-day { font-size: 12px; opacity: .75; letter-spacing: .05em; text-transform: uppercase; }
 #clock-time { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
-#clock-karma { font-size: 12px; opacity: .75; }
 #objectives { position: absolute; right: 16px; bottom: 16px; max-width: 340px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 #objectives div { pointer-events: none; background: rgba(18, 22, 30, 0.7); padding: 7px 12px; border-radius: 8px; font-size: 14px; border-left: 3px solid #f2c14e; }
 #objectives div.bonus { border-left-color: #55a85f; opacity: .85; font-size: 13px; }
@@ -193,6 +192,9 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 .dk-mail.on { background: #d6e6f7; }
 .dk-read { padding: 14px 18px; overflow-y: auto; font-size: 14px; line-height: 1.5; background: #fff; }
 .dk-read h4 { margin: 0 0 6px; font-size: 17px; }
+.dk-att { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #d5dbe2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dk-att.blocked .dk-btn { opacity: .6; }
+.dk-att-lock { font-size: 12px; color: #c0392b; font-weight: 700; }
 .dk-meta { font-size: 12px; color: #56616d; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid #e3e7ec; }
 .dk-empty { padding: 24px; color: #7a8693; text-align: center; font-size: 13px; }
 .dk-modal { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
@@ -237,7 +239,7 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 /* --- kompaktní rozložení (logická výška < 640 px) --- */
 .compact #clock { top: 6px; padding: 5px 12px; gap: 10px; }
 .compact #clock-time { font-size: 22px; }
-.compact #clock-day, .compact #clock-karma { font-size: 12px; }
+.compact #clock-day { font-size: 12px; }
 .compact .stat .bar { width: 50px; }
 .compact #room-name { top: 56px; font-size: 14px; padding: 5px 14px; }
 .compact .icon-btn { top: 8px; right: 8px; width: 52px; height: 52px; font-size: 24px; }
@@ -346,7 +348,7 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 .compact .dk-icon { overflow-wrap: anywhere; line-height: 1.2; }
 
 /* nejmenší telefony */
-.narrow #clock-day, .narrow #clock-karma { display: none; }
+.narrow #clock-day { display: none; }
 .narrow #clock { gap: 8px; padding: 5px 10px; }
 .narrow #objectives { max-width: 196px; }
 .narrow .toast { max-width: 270px; }
@@ -388,3 +390,103 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 .using-item #hint { bottom: 96px; }
 .compact.using-item #hint { bottom: 82px; }
 .touch .using-item #hint, .touch.using-item #hint { bottom: 96px; }
+
+/* ===== změny statů a varování ===== */
+.stat { position: relative; }
+.stat-pop { position: absolute; left: 74px; top: -3px; font-style: normal; font-weight: 800; font-size: 13px; pointer-events: none; text-shadow: 0 1px 2px #000; animation: statpop 1.6s ease-out forwards; white-space: nowrap; }
+.stat-pop.s-stress.up { color: #ff7b6b; } .stat-pop.s-stress.down { color: #7bed9f; }
+.stat-pop.s-energy.up { color: #7bed9f; } .stat-pop.s-energy.down { color: #ffb84d; }
+@keyframes statpop { 0% { opacity: 0; transform: translateX(-4px); } 15% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(10px); } }
+.stat.flash .bar { animation: statflash .6s; }
+@keyframes statflash { 0%, 100% { box-shadow: none; } 40% { box-shadow: 0 0 0 2px rgba(255,255,255,.7); } }
+.stat.warn .bar { animation: statglow 1.6s ease-in-out infinite; }
+.stat.warn .bar i { animation: statwarn 1.6s ease-in-out infinite; }
+.stat.warn > span { animation: staticon 1.6s ease-in-out infinite; display: inline-block; }
+@keyframes statwarn { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.6) saturate(1.3); } }
+@keyframes statglow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,90,60,0); } 50% { box-shadow: 0 0 7px 2px rgba(255,90,60,.75); } }
+@keyframes staticon { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+.stat.warn.s-energy .bar { animation-name: statglowE; }
+@keyframes statglowE { 0%, 100% { box-shadow: 0 0 0 0 rgba(242,193,78,0); } 50% { box-shadow: 0 0 7px 2px rgba(242,193,78,.8); } }
+
+/* ===== rage mód ===== */
+#rage { position: absolute; top: 78px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; padding: 6px 18px; border-radius: 20px; background: #7a0000; color: #fff; font-weight: 800; letter-spacing: .4px; pointer-events: none; box-shadow: 0 0 18px rgba(255,0,0,.6); animation: ragepulse .7s infinite alternate; transition: all .5s; white-space: nowrap; }
+#rage.hidden { display: none; }
+#rage span { font-weight: 600; font-size: 14px; opacity: .95; }
+#rage.big { top: 36%; flex-direction: column; gap: 6px; padding: 18px 40px; border-radius: 18px; font-size: 46px; }
+#rage.big span { font-size: 18px; }
+@keyframes ragepulse { from { box-shadow: 0 0 10px rgba(255,0,0,.5); } to { box-shadow: 0 0 30px rgba(255,40,0,.95); } }
+.compact #rage { top: 58px; font-size: 14px; padding: 4px 12px; }
+.compact #rage.big { font-size: 30px; padding: 12px 24px; }
+.rage-on #objectives { opacity: .35; }
+
+/* přesčas: hodiny zčervenají */
+#clock.overtime #clock-day { color: #ff8a5c; font-weight: 800; }
+#clock.overtime #clock-time { color: #ff6b3d; }
+
+/* konec hry po výbuchu: jen tlačítko pod animací */
+#scr-gameover { background: transparent; backdrop-filter: none; align-items: flex-end; padding-bottom: 9%; animation: gofade .6s ease-out; }
+#scr-gameover .btn { min-width: 220px; }
+@keyframes gofade { from { opacity: 0; } to { opacity: 1; } }
+
+/* stupňový ukazatel (stres 0–10): bar rozdělený na --seg dílků */
+.stat.seg .bar { position: relative; height: 8px; }
+.stat.seg .bar::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--seg, 10) - 1.5px), rgba(10,12,16,.85) calc(100% / var(--seg, 10) - 1.5px) calc(100% / var(--seg, 10))); }
+.stat.seg .bar i { border-radius: 0; }
+
+/* =====================================================================
+   CORPORA OS 7 – vlastní kancelářský systém (logo, lišta, nabídka Start)
+   ===================================================================== */
+.dk-logo { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 4px solid #e67e22; background: #fff; box-sizing: border-box; vertical-align: -3px; margin-right: 7px; }
+.dk-logo.big { width: 64px; height: 64px; border-width: 14px; display: block; margin: 0 0 10px auto; opacity: .55; }
+.dk-desktop { background: radial-gradient(ellipse at 78% 18%, rgba(230,126,34,.28), transparent 48%), linear-gradient(155deg, #2b3a44, #1d2a33 55%, #141d24); }
+.dk-wall { color: rgba(255,255,255,.1); }
+.dk-login { background: radial-gradient(circle at 50% 30%, #3b4a55, #1a242c 72%); }
+.dk-login .dk-avatar { background: #f3e2cf; color: #6b3a10; border-color: #e67e22; }
+.dk-btn { background: #e67e22; color: #fff; border-color: #a85710; border-radius: 18px; }
+.dk-btn:hover { background: #f39233; }
+.dk-brand { display: flex; align-items: center; }
+.dk-icon { border-radius: 12px; }
+.dk-icon span { width: 64px; height: 58px; margin: 0 auto 4px; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); font-size: 34px; }
+.dk-icon:hover span { background: rgba(230,126,34,.35); }
+.dk-icon:hover { background: none; border-color: transparent; }
+.dk-taskbar { position: relative; height: 46px; background: rgba(18,24,30,.96); border-top: 2px solid #e67e22; gap: 10px; }
+.dk-start { display: flex; align-items: center; padding: 6px 16px 6px 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 18px; color: #fff; font-weight: 700; letter-spacing: .03em; }
+.dk-start:hover, .dk-start.on { background: #e67e22; border-color: #e67e22; }
+.dk-start.on .dk-logo { border-color: #fff; background: #e67e22; }
+.dk-task { border-radius: 14px; background: rgba(230,126,34,.22); box-shadow: inset 0 -2px 0 #e67e22; }
+.dk-tb { border-radius: 14px; font-size: 15px; padding: 3px 11px; }
+.dk-clock { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; padding: 0 4px 0 10px; border-left: 1px solid rgba(255,255,255,.18); min-width: 64px; }
+.dk-clock b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.dk-clock small { font-size: 10px; opacity: .7; font-weight: 600; text-transform: lowercase; }
+.dk-clock-float { position: absolute; right: 18px; bottom: 12px; color: #fff; border-left: 0; font-size: 13px; }
+.dk-win { border-radius: 12px; border-color: #3a4650; }
+.dk-title { background: #26323b; border-bottom: 2px solid #e67e22; }
+.dk-title button { border-radius: 50%; width: 22px; height: 22px; background: #e74c3c; font-size: 11px; }
+.dk-folders button.on { background: #e67e22; }
+.dk-mail.on { background: #fde6d0; }
+.dk-mail:hover { background: #fff3e6; }
+.dk-menu { position: absolute; left: 10px; bottom: 54px; width: 330px; max-height: calc(100% - 70px); overflow-y: auto; z-index: 5; background: rgba(28,36,43,.98); color: #eef2f5; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.6); padding: 10px; animation: dkmenu .16s ease-out; }
+@keyframes dkmenu { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.dk-menu-head { display: flex; align-items: center; gap: 10px; padding: 6px 6px 10px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.dk-menu-head b { display: block; font-size: 15px; }
+.dk-menu-head small { font-size: 11px; opacity: .65; }
+.dk-avatar.sm { width: 42px; height: 42px; font-size: 16px; border-width: 2px; background: #f3e2cf; color: #6b3a10; border-color: #e67e22; flex: none; }
+.dk-menu-label { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; opacity: .55; margin: 10px 6px 4px; }
+.dk-menu-apps { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.dk-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px; background: none; border: 0; border-radius: 9px; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.dk-menu-item span { font-size: 20px; width: 26px; text-align: center; }
+.dk-menu-item small { margin-left: auto; font-size: 10px; opacity: .55; }
+.dk-menu-item:hover { background: rgba(230,126,34,.3); }
+.dk-menu-item.muted { opacity: .8; }
+.dk-menu-sep { height: 1px; background: rgba(255,255,255,.12); margin: 8px 2px; }
+.dk-menu-foot { display: flex; gap: 6px; margin-top: 8px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.12); }
+.dk-menu-act { flex: 1; padding: 9px 10px; background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.15); border-radius: 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.dk-menu-act:hover { background: rgba(255,255,255,.18); }
+.dk-menu-act.power { background: #b8401f; border-color: #d4532c; }
+.dk-menu-act.power:hover { background: #d4532c; }
+.compact .dk-menu { width: min(340px, calc(100% - 20px)); bottom: 58px; }
+.compact .dk-menu-item { padding: 10px 8px; font-size: 14px; }
+.compact .dk-clock b { font-size: 15px; }
+/* ikona zapalovače v inventáři */
+.inv-svg { width: 34px; height: 34px; display: block; margin: auto; pointer-events: none; }

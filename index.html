@@ -31,7 +31,6 @@
         <div id="clock-time"></div>
         <div id="clock-stats"></div>
         <div id="clock-perks"></div>
-        <div id="clock-karma"></div>
       </div>
       <div id="objectives"></div>
       <div id="room-name"></div>
@@ -66,6 +65,7 @@
     </div>
 
     <!-- DETAIL PŘEDMĚTU (plakát, dopis…) -->
+    <div id="rage" class="hidden"><b>😡 RAGE MÓD</b><span id="rage-time"></span></div>
     <div id="detail" class="overlay hidden" onclick="if (event.target === this) Detail.close()">
       <div class="detail-panel">
         <div class="detail-head"><b id="detail-title"></b><button class="detail-x" onclick="Detail.close()" title="Zavřít">✕</button></div>
@@ -182,6 +182,9 @@
     </div>
 
     <!-- KONEC DNE -->
+    <div id="scr-gameover" class="overlay hidden">
+      <button data-act="mainmenu" class="btn primary">Hlavní menu</button>
+    </div>
     <div id="scr-dayend" class="overlay hidden">
       <div class="panel">
         <h2 id="dayend-title"></h2>
@@ -205,6 +208,7 @@
   <script src="js/draw.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/rage_data.js"></script>
   <script src="js/game.js"></script>
   <script src="js/apps.js"></script>
 </body>

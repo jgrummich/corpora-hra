@@ -375,6 +375,33 @@ const Sound = (() => {
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.1); g.gain.setValueAtTime(0.05, t + 2.8); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.1);
       o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + 3.2);
     },
+    rage() {                       // rage mód: zkreslený řev
+      const t = ctx.currentTime;
+      tone(master, { t, f: 120, f2: 70, slide: 0.9, type: 'sawtooth', d: 1.1, v: 0.12 });
+      tone(master, { t, f: 175, f2: 98, slide: 0.9, type: 'square', d: 1.0, v: 0.05 });
+      burst(master, { t, d: 1.0, v: 0.3, type: 'lowpass', f: 650, q: 1, kind: 'brown' });
+    },
+    smash() {                      // rána, třísky a střepy
+      const t = ctx.currentTime;
+      burst(master, { t, d: 0.35, v: 0.45, type: 'lowpass', f: 900, kind: 'brown' });
+      tone(master, { t, f: 70, d: 0.25, v: 0.3 });
+      for (let i = 0; i < 6; i++) burst(master, { t: t + 0.05 + i * rnd(0.02, 0.07), d: 0.08, v: 0.12, f: rnd(2500, 5000), q: 6 });
+    },
+    heart() {                      // infarkt: zpomalující tlukot srdce
+      const t = ctx.currentTime;
+      for (let i = 0; i < 4; i++) {
+        tone(master, { t: t + i * (0.5 + i * 0.12), f: 58, d: 0.13, v: 0.35 });
+        tone(master, { t: t + i * (0.5 + i * 0.12) + 0.17, f: 48, d: 0.13, v: 0.25 });
+      }
+    },
+    nuke() {                       // atomový výbuch: prásknutí, dlouhé dunění, valení
+      const t = ctx.currentTime;
+      burst(master, { t, d: 0.3, v: 0.9, type: 'lowpass', f: 4000, kind: 'white' });
+      burst(master, { t, d: 5.5, v: 0.9, type: 'lowpass', f: 380, q: 0.7, kind: 'brown' });
+      tone(master, { t, f: 62, f2: 26, slide: 3.5, d: 5, v: 0.55 });
+      tone(master, { t, f: 95, f2: 34, slide: 3, type: 'sawtooth', d: 3.5, v: 0.07 });
+      for (let i = 0; i < 12; i++) burst(master, { t: t + 0.4 + i * rnd(0.18, 0.4), d: 0.9, v: 0.22, type: 'lowpass', f: rnd(250, 800), kind: 'brown' });
+    },
     scanOk() { tone(master, { f: 880, d: 0.1, v: 0.06 }); tone(master, { f: 1320, d: 0.25, v: 0.06, t: ctx.currentTime + 0.1 }); },
     scanFail() { tone(master, { f: 220, type: 'square', d: 0.25, v: 0.04 }); },
   };

@@ -10,7 +10,7 @@ const DAYS = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota',
 const SAVE_KEY = 'corpora_save_v3';
 const SET_KEY = 'corpora_settings_v1';
 // Herní minuty se počítají od D.dayStart (nejdřívější možný příchod).
-// Konec dne (D.dayEnd) i začátek (D.startHour) můžou být funkce – závisí na percích.
+// Konec dne (D.dayEnd) i začátek (D.startHour) můžou být čísla nebo funkce (g) => hodina.
 const SPEED_LEN = 9 * 60; // „délka dne“ v nastavení = 9 herních hodin
 const HOME = 'home';      // NPC mimo budovu (ještě nepřišlo / už odešlo)
 function dayLen() { return G.state ? (U.val(D.dayEnd, api) - D.dayStart) * 60 : 1e9; }
@@ -58,6 +58,8 @@ const Mobile = {
 //  Místnosti – předzpracování dat + navigační mřížky
 // ---------------------------------------------------------------------
 const Rooms = {};
+/** NPC jedoucí výtahem je v „místnosti“ LIFT_RIDE (nikde není vidět). */
+const LIFT_RIDE = '~lift', LIFT_TIME = 2.2, HIDDEN_SPEED = 5;
 function buildRooms() {
   for (const [id, r] of Object.entries(D.rooms)) {
     r.id = id;
@@ -118,13 +120,20 @@ class Actor {
     this.talkT = 0; this.paused = false; this.seed = Math.random() * 10; this.schedIdx = -1;
     this.isNpc = id !== 'player';
   }
-  get speed() { return this.baseSpeed * (this.isNpc ? 1 : Settings.walkSpeed * (D.playerSpeed && G.state ? D.playerSpeed(api) : 1)); }
+  get speed() {
+    // NPC v místnosti, kterou hráč nevidí, jde rychleji (na plynulosti tam nezáleží, jen aby stihlo rozvrh)
+    if (this.isNpc) return this.baseSpeed * (G.room && this.room === G.room.id ? 1 : HIDDEN_SPEED);
+    const run = this.running && D.run ? D.run.mult : 1;
+    return this.baseSpeed * Settings.walkSpeed * (D.playerSpeed && G.state ? D.playerSpeed(api) : 1) * run;
+  }
   walkTo(x, y, cb) {
+    this.sit = null; this.eat = false; this.running = false; // kdo jde, nesedí (a běh zapíná až dvojklik)
+    if (!Rooms[this.room]) { this.path = []; this.onArrive = null; return; } // jede výtahem / je doma
     this.path = Rooms[this.room].grid.findPath(this.x, this.y, x, y);
     this.onArrive = cb || null;
     if (!this.path.length) { this.onArrive = null; if (cb) cb(); }
   }
-  stop() { this.path = []; this.onArrive = null; this.moving = false; }
+  stop() { this.path = []; this.onArrive = null; this.moving = false; this.running = false; }
   update(dt) {
     this.talkT = Math.max(0, this.talkT - dt);
     if (this.paused || !this.path.length) { if (!this.kbMoving) this.moving = false; return; }
@@ -137,13 +146,13 @@ class Actor {
     this.moving = true;
     this.walk += (dt * this.speed) / (14 * this.scale());
     if (!this.path.length) {
-      this.moving = false;
+      this.moving = false; this.running = false;
       const cb = this.onArrive; this.onArrive = null;
       if (cb) cb();
     }
   }
   scale() { const r = Rooms[this.room]; return ACTOR_SCALE_BACK + (ACTOR_SCALE_FRONT - ACTOR_SCALE_BACK) * U.clamp((this.y - r.floorTop) / (VIEW_H - r.floorTop), 0, 1); }
-  hitRect() { const s = this.scale(); return { x: this.x - 24 * s, y: this.y - 128 * s, w: 48 * s, h: 130 * s }; }
+  hitRect() { const s = this.scale(), hh = this.sit ? 100 : 130; return { x: this.x - 24 * s, y: this.y - (hh - 2) * s, w: 48 * s, h: hh * s }; }
 }
 
 // ---------------------------------------------------------------------
@@ -156,6 +165,7 @@ const G = {
   bubbles: new Map(), marker: null, fade: 0, fadeDir: 0, fadeCb: null, pending: null, near: null,
   roomLabelT: 0, textScale: 1,
   selItem: null, useItem: null, invOffset: 0, // inventář: vybraný předmět, předmět k použití, posun slotů
+  shake: 0, fadeSpeed: 0, // otřesy obrazu (rage mód), rychlost zatmění (pomalé při infarktu)
 };
 
 // ---------------------------------------------------------------------
@@ -169,24 +179,27 @@ const api = {
   give: (id) => { if (!api.has(id)) { G.state.inv.push(id); Sound.sfx('item'); } UI.refresh(); },
   // vztahy s NPC: 1 nepřátelsky … 3 neutrálně … 5 důvěrně
   rel: (id) => (G.state.rel[id] ?? 3),
-  relAdd: (id, n, silent) => {
-    const before = api.rel(id), after = U.clamp(before + n, 1, 5);
-    G.state.rel[id] = after;
-    G.state.met[id] = true;
-    if (after !== before && !silent && G.npcs[id]) UI.toast(`Vztah · ${G.npcs[id].name}: ${REL_NAMES[after]} ${after > before ? '▲' : '▼'}`);
-    return after;
-  },
+  // změna se šíří dál podle mapy vlivů (D.relations): opinion leader táhne svou skupinu, soupeři reagují opačně
+  // local = jen tahle postava (nešíří se dál, např. když se hráč přidá k partě)
+  relAdd: (id, n, silent, local) => Relations.change(id, n, silent, !!local),
+  /** Skupina, do které NPC patří (např. 'matadori'), nebo null. */
+  group: (id) => Relations.groupOf(id),
+  /** Je hráč v rage módu? */
+  get rage() { return Rage.on; },
   met: (id) => !!G.state.met[id],
   /** Otevře dialog (např. z onTick): id dialogu, volitelně NPC a počáteční uzel. */
-  dialog: (id, npcId, node) => { if (G.mode === 'play') Dialog.start(id, npcId ? G.npcs[npcId] : null, node); },
+  dialog: (id, npcId, node) => { if (G.mode === 'play' && !Rage.on) Dialog.start(id, npcId ? G.npcs[npcId] : null, node); },
   /** Doručí hráči e-mail do Outlooku. */
   mail: (m) => { G.state.mails.unshift({ time: `${api.dayName} ${api.timeStr}`, ...m }); UI.toast('📧 Nový e-mail v Outlooku'); },
   /** Okamžitě přemístí NPC (např. když si ho šéf zavolá do kanceláře během dialogu). */
-  npcPlace: (id, room, x, y) => { const a = G.npcs[id]; if (a) { a.stop(); a.room = room; a.x = x; a.y = y; } },
+  /** Postaví NPC rovnou na místo podle aktuálního rozvrhu (např. IT se vrátí z teambuildingu). */
+  npcReset: (id) => { const a = G.npcs[id]; if (a && a.room !== G.room.id) placeNpcBySchedule(a); },
+  seatPlayer: (x, y, face, eat) => { const p = G.player; p.walkTo(x, y, () => { p.x = x; p.y = y; p.sit = 'side'; p.eat = !!eat; if (face) p.facing = face; }); },
+  npcPlace: (id, room, x, y, face) => { const a = G.npcs[id]; if (a) { a.stop(); a.trip = null; a.room = room; a.x = x; a.y = y; a.sit = null; a.eat = false; if (face) a.facing = face; } },
   /** Pošle NPC zpátky tam, kde má podle rozvrhu být. */
   npcResume: (id) => { const a = G.npcs[id]; if (!a) return; const i = schedIndex(a.def, api.hour); a.schedIdx = i; if (i >= 0) npcGo(a, sched(a.def)[i]); },
   /** Pošle NPC dojít na místo ve stejné místnosti (např. nervózní přecházení). */
-  npcWalk: (id, x, y) => { const a = G.npcs[id]; if (a && a.room !== 'home') a.walkTo(x, y); },
+  npcWalk: (id, x, y) => { const a = G.npcs[id]; if (a && Rooms[a.room] && !a.trip) a.walkTo(x, y); },
   /** Stojí NPC (nikam nejde)? */
   npcIdle: (id) => { const a = G.npcs[id]; return !a || !a.path.length; },
   /** NPC v dané místnosti (pro kreslení průhledu přes sklo apod.). */
@@ -213,10 +226,18 @@ const api = {
     UI.toast(`Nový perk: ${p.icon} ${p.name}`);
     UI.refresh();
   },
-  // staty (energie, stres, …) – rozsah 0–100
+  // staty – rozsah 0 až max (D.stats[].max, výchozí 100; stres má stupnici 0–10)
   stat: (k) => G.state.stats[k] || 0,
-  mod: (k, n) => { G.state.stats[k] = U.clamp((G.state.stats[k] || 0) + n, 0, 100); UI.refreshStats(); },
-  setStat: (k, v) => { G.state.stats[k] = U.clamp(v, 0, 100); UI.refreshStats(); },
+  statMax: (k) => statMax(k),
+  mod: (k, n) => {
+    const before = G.state.stats[k] || 0, max = statMax(k);
+    G.state.stats[k] = U.clamp(before + n, 0, max);
+    // znatelná změna (ne plynulý úbytek energie) vyskočí u ukazatele jako +1 / −8
+    const d = G.state.stats[k] - before;
+    if (Math.abs(n) >= max / 50 && Math.abs(d) >= max / 100) UI.statPop(k, d);
+    UI.refreshStats();
+  },
+  setStat: (k, v) => { G.state.stats[k] = U.clamp(v, 0, statMax(k)); UI.refreshStats(); },
   /** Přesune hráče do jiné místnosti (např. výtahem). */
   goto: (room) => { if (Dialog.def) Dialog.end(); changeRoom(room); },
   get name() { return G.state ? G.state.name : D.player.name; },
@@ -233,6 +254,9 @@ const api = {
 };
 
 /** Plynutí času ovlivňuje staty (pravidla jsou v data.js -> onTick). */
+/** Maximum statu (stres 10, energie 100). */
+function statMax(k) { const s = (D.stats || []).find((q) => q.id === k); return (s && s.max) || 100; }
+
 function tickStats(minutes) {
   if (!D.onTick || G.ticking || !G.state) return;
   G.ticking = true;
@@ -240,12 +264,63 @@ function tickStats(minutes) {
   UI.refreshStats();
 }
 
-function say(who, text) {
+function say(who, text, style) {
   const a = who === 'player' ? G.player : G.npcs[who];
   if (!a) return;
-  G.bubbles.set(a.id, { actor: a, text, t: 2.4 + text.length * 0.045 });
+  G.bubbles.set(a.id, { actor: a, text, style, t: 2.4 + text.length * 0.045 });
   a.talkT = Math.min(3, 0.8 + text.length * 0.03);
 }
+
+// ---------------------------------------------------------------------
+//  Vztahy mezi NPC na pozadí (hráč je nevidí, jen cítí následky)
+//  D.relations = {
+//    groups: { id: { name, leader, members: [...], rival: 'idSkupiny' } },
+//    links:  [[kdo, koho, váha], ...],     // např. ředitel → asistentka 0.5
+//    leaderWeight: 1, rivalWeight: -0.5,
+//  }
+//  Změna vztahu s opinion leaderem se přenese na jeho skupinu (× leaderWeight)
+//  a opačně na soupeřící skupinu (× rivalWeight). Zlomky se střádají v state.relAcc.
+// ---------------------------------------------------------------------
+const Relations = {
+  map: null,
+  build() {
+    const R = D.relations || {}, m = {};
+    const add = (a, b, w) => { if (a && b && a !== b) (m[a] = m[a] || {})[b] = (m[a][b] || 0) + w; };
+    for (const gr of Object.values(R.groups || {})) {
+      for (const mem of gr.members || []) add(gr.leader, mem, R.leaderWeight ?? 1);
+      const rival = gr.rival && R.groups[gr.rival];
+      if (rival) for (const mem of [rival.leader, ...(rival.members || [])]) add(gr.leader, mem, R.rivalWeight ?? -0.5);
+    }
+    for (const [a, b, w] of R.links || []) add(a, b, w);
+    this.map = m;
+  },
+  groupOf(id) {
+    for (const [gid, gr] of Object.entries((D.relations || {}).groups || {})) if (gr.leader === id || (gr.members || []).includes(id)) return gid;
+    return null;
+  },
+  /** echo = změna, která se k NPC jen donesla (nešíří se dál a nepočítá se jako seznámení). */
+  change(id, n, silent, echo) {
+    if (!this.map) this.build();
+    const before = api.rel(id), after = U.clamp(before + n, 1, 5);
+    G.state.rel[id] = after;
+    if (!echo) G.state.met[id] = true;
+    if (after === before) return after;
+    if (!silent && !echo && G.npcs[id]) UI.toast(`Vztah · ${G.npcs[id].name}: ${REL_NAMES[after]} ${after > before ? '▲' : '▼'}`);
+    if (D.onRelChange) D.onRelChange(api, id, before, after, !!echo);
+    if (echo) return after;
+    const acc = G.state.relAcc || (G.state.relAcc = {}), up = [], down = [];
+    for (const [t, w] of Object.entries(this.map[id] || {})) {
+      acc[t] = (acc[t] || 0) + (after - before) * w;
+      const whole = acc[t] > 0 ? Math.floor(acc[t] + 1e-9) : Math.ceil(acc[t] - 1e-9);
+      if (!whole) continue;
+      acc[t] -= whole;
+      const b2 = api.rel(t), a2 = this.change(t, whole, true, true);
+      if (a2 !== b2 && api.met(t) && G.npcs[t]) (a2 > b2 ? up : down).push(G.npcs[t].name);
+    }
+    if (!silent && (up.length || down.length)) UI.toast(`Doneslo se to dál · ${[up.length ? up.join(', ') + ' ▲' : '', down.length ? down.join(', ') + ' ▼' : ''].filter(Boolean).join(' · ')}`);
+    return after;
+  },
+};
 
 // ---------------------------------------------------------------------
 //  Nová hra / načtení / uložení
@@ -268,19 +343,29 @@ function schedIndex(def, hour) {
 
 function placeNpcBySchedule(a) {
   const idx = schedIndex(a.def, api.hour);
-  a.schedIdx = idx;
-  if (idx >= 0) { const e = sched(a.def)[idx]; a.room = e.room; a.x = e.x; a.y = e.y; } else if (a.def.schedule) { a.room = HOME; a.x = 0; a.y = 0; } else { a.room = a.def.room; a.x = a.def.x; a.y = a.def.y; }
+  a.schedIdx = idx; a.trip = null; a.schedKey = idx >= 0 ? schedKey(sched(a.def)[idx]) : '';
+  if (idx >= 0) { const e = sched(a.def)[idx]; a.room = e.room; a.x = e.x; a.y = e.y; seatAt(a, e); } else if (a.def.schedule) { a.room = HOME; a.x = 0; a.y = 0; } else { a.room = a.def.room; a.x = a.def.x; a.y = a.def.y; }
   a.stop();
 }
 
 function setupWorld(state) {
   G.state = state;
+  if (D.migrate) D.migrate(state); // starší uložené hry (zrušené místnosti, předměty, karma…)
+  if (!Rooms[state.room]) { state.room = D.start.room; state.player = { x: D.start.x, y: D.start.y, facing: 1 }; }
+  { const np = Rooms[state.room].grid.nearest(state.player.x, state.player.y); state.player.x = np.x; state.player.y = np.y; }
+  state.perks = (state.perks || []).filter((p) => D.perks && D.perks[p]);
   G.player = new Actor('player', { ...D.player, name: state.name, room: state.room, x: state.player.x, y: state.player.y, facing: state.player.facing });
   G.npcs = {};
   for (const [id, def] of Object.entries(D.npcs)) {
     const a = new Actor(id, def);
     const saved = state.npcs[id];
-    if (saved) { a.room = saved.room; a.x = saved.x; a.y = saved.y; a.schedIdx = schedIndex(def, api.hour); } else placeNpcBySchedule(a);
+    if (saved && (Rooms[saved.room] || saved.room === HOME)) {
+      a.room = saved.room; a.x = saved.x; a.y = saved.y; a.schedIdx = schedIndex(def, api.hour);
+      // stojí přesně na místě z rozvrhu → zase si sedne
+      const e = a.schedIdx >= 0 ? sched(def)[a.schedIdx] : null;
+      a.schedKey = schedKey(e);
+      if (e && e.room === a.room && Math.abs((e.x || 0) - a.x) < 2 && Math.abs((e.y || 0) - a.y) < 2) seatAt(a, e);
+    } else placeNpcBySchedule(a);
     G.npcs[id] = a;
   }
   G.bubbles.clear(); G.pending = null; G.marker = null;
@@ -302,8 +387,8 @@ function snapshot() {
   s.player = { x: Math.round(G.player.x), y: Math.round(G.player.y), facing: G.player.facing };
   s.npcs = {};
   for (const a of Object.values(G.npcs)) {
-    // pokud NPC právě jde, uložíme rovnou cíl
-    const e = a.path.length && a.schedIdx >= 0 ? sched(a.def)[a.schedIdx] : null;
+    // pokud NPC právě jde (nebo jede výtahem), uložíme rovnou cíl
+    const e = a.trip ? a.trip.e : a.path.length && a.schedIdx >= 0 ? sched(a.def)[a.schedIdx] : null;
     s.npcs[a.id] = e ? { room: e.room, x: e.x, y: e.y } : { room: a.room, x: Math.round(a.x), y: Math.round(a.y) };
   }
   return s;
@@ -351,69 +436,116 @@ function nextDay() {
 // ---------------------------------------------------------------------
 //  Pohyb NPC podle rozvrhu (i mezi místnostmi)
 // ---------------------------------------------------------------------
+/** Klíč položky rozvrhu – rozvrh se může během dne změnit (questy), pak nestačí porovnat pořadí. */
+const schedKey = (e) => (e ? `${e.at}|${e.room}|${e.x}|${e.y}` : '');
 function updateSchedules() {
   const h = api.hour;
   for (const a of Object.values(G.npcs)) {
     if (!a.def.schedule) continue;
-    const idx = schedIndex(a.def, h);
-    if (idx !== a.schedIdx && idx >= 0) { a.schedIdx = idx; npcGo(a, sched(a.def)[idx]); }
+    const s = sched(a.def);
+    let idx = -1; s.forEach((e, i) => { if (h >= e.at) idx = i; });
+    if (idx < 0) continue;
+    const key = schedKey(s[idx]);
+    if (idx !== a.schedIdx || key !== a.schedKey) { a.schedIdx = idx; a.schedKey = key; npcGo(a, s[idx]); }
   }
 }
 
+/** Po příchodu na místo z rozvrhu: sedne si (e.sit = 'back' | 'side'), případně jí (e.eat) a otočí se (e.face). */
+function seatAt(a, e) {
+  a.sit = e.sit || null; a.eat = !!e.eat; if (e.face) a.facing = e.face;
+  if (a.sit && e.x != null) { a.x = e.x; a.y = e.y; } // židle je přesně tam, kam patří (navigační mřížka by ji posunula)
+  // e.say: co postava utrousí, když na místo dojde (jen když to hráč vidí)
+  if (e.say && G.room && a.room === G.room.id && G.mode === 'play') say(a.id, U.val(e.say, api));
+}
+
+/**
+ * Pošle NPC na místo z rozvrhu. Postava jde skutečnou trasou: ke dveřím, do další místnosti,
+ * k výtahu, chvíli jede a vystoupí v cílovém patře. Domů odchází (a ráno přichází) hlavním vchodem.
+ * Kde hráč není, jde rychleji (HIDDEN_SPEED), takže rozvrh stihne, ale nikde nezmizí mimo dveře.
+ */
 function npcGo(a, e) {
-  if (a.room === e.room) { if (e.room !== HOME) a.walkTo(e.x, e.y); return; }
-  const place = () => { a.room = e.room; a.x = e.x || 0; a.y = e.y || 0; a.stop(); };
-  // do budovy se chodí a z budovy odchází hlavním vchodem na recepci
-  const lobby = D.start.room;
-  const lobbyDoor = (room) => (room === lobby
-    ? Rooms[lobby].objects.find((o) => o.id === D.exitDoor)
-    : (() => { const pth = route(room, lobby); return pth && findDoor(room, pth[1]); })());
-  if (e.room === HOME) {            // odchod domů
-    if (a.room !== G.room.id) return place();
-    const door = lobbyDoor(a.room);
-    if (!door) return place();
-    const sp = standPoint(door);
-    a.walkTo(sp.x, sp.y, place);
+  if (a.room === LIFT_RIDE && a.trip) { a.trip.e = e; return; } // jede výtahem – po vystoupení zamíří k novému cíli
+  a.trip = { e };
+  if (a.room === HOME) {
+    if (e.room === HOME) { a.trip = null; return; }
+    a.trip.wait = 0.2 + Math.random() * 3; // ráno nepřijdou všichni najednou
     return;
   }
-  if (a.room === HOME) {            // příchod do práce
-    a.room = e.room;
-    const door = G.room.id === e.room ? lobbyDoor(e.room) : null;
-    if (!door) return place();
-    const sp = standPoint(door);
-    a.x = sp.x; a.y = sp.y;
-    a.walkTo(e.x, e.y);
+  tripStep(a);
+}
+/** Hlavní vchod (kudy se chodí z budovy a do budovy). */
+function exitDoorObj() { return Rooms[D.start.room].objects.find((o) => o.id === D.exitDoor); }
+/** Okamžitě postaví NPC na místo (nouzově, když trasa neexistuje). */
+function placeAt(a, e) { a.stop(); a.trip = null; a.room = e.room; a.x = e.x || 0; a.y = e.y || 0; seatAt(a, e); }
+/** Další krok cesty: v cílové místnosti dojít na místo, jinak ke dveřím do další místnosti. */
+function tripStep(a) {
+  const t = a.trip;
+  if (!t || !Rooms[a.room]) return;
+  const e = t.e, goal = e.room === HOME ? D.start.room : e.room;
+  if (a.room === goal) {
+    if (e.room === HOME) {
+      const door = exitDoorObj(), sp = door ? standPoint(door) : { x: a.x, y: a.y };
+      a.walkTo(sp.x, sp.y, () => { if (a.trip !== t) return; a.trip = null; a.room = HOME; a.x = 0; a.y = 0; a.sit = null; a.eat = false; });
+    } else a.walkTo(e.x, e.y, () => { if (a.trip !== t) return; a.trip = null; seatAt(a, e); });
     return;
   }
-  const path = route(a.room, e.room);
-  if (!path) return place();
-  // dorazí do cílové místnosti: pokud tam je hráč, vejde dveřmi, jinak se rovnou objeví na místě
-  const enter = () => {
-    a.room = e.room;
-    const back = findDoor(e.room, path[path.length - 2]);
-    if (G.room.id !== e.room || !back) return place();
-    const p = standPoint(back);
-    a.x = p.x; a.y = p.y;
-    a.walkTo(e.x, e.y);
-  };
-  if (a.room === G.room.id) {
-    // odchází z místnosti, kde je hráč – dojde ke dveřím / výtahu
-    const sp = standPoint(findDoor(a.room, path[1]));
-    a.walkTo(sp.x, sp.y, enter);
-  } else enter();
+  const path = route(a.room, goal);
+  if (!path) return placeAt(a, e);
+  const next = path[1], door = findDoor(a.room, next), sp = standPoint(door);
+  a.walkTo(sp.x, sp.y, () => {
+    if (a.trip !== t) return;
+    if (door.links) { t.liftFrom = a.room; t.liftTo = next; t.liftT = LIFT_TIME; a.room = LIFT_RIDE; a.sit = null; return; } // nastoupí do výtahu
+    enterVia(a, next, a.room);
+  });
+}
+/** NPC vejde do místnosti dveřmi (nebo vystoupí z výtahu), které vedou zpátky, odkud přišlo. */
+function enterVia(a, room, from) {
+  a.room = room;
+  const back = findDoor(room, from), r = Rooms[room];
+  const p = back ? standPoint(back) : r.grid.nearest(r.width / 2, 520);
+  a.x = p.x; a.y = p.y; a.path = [];
+  tripStep(a);
+}
+/** Čekání (příchod do práce, jízda výtahem). */
+function tripTick(a, dt) {
+  const t = a.trip;
+  if (!t || a.paused) return;
+  // cesta, která už nikam nevede (postavu mezitím někdo přesunul), se zahodí
+  if (Rooms[a.room] && !a.path.length && !a.onArrive && !(t.wait > 0)) { a.trip = null; return; }
+  if (t.wait > 0) {
+    t.wait -= dt;
+    if (t.wait <= 0) { const door = exitDoorObj(), p = standPoint(door); a.room = D.start.room; a.x = p.x; a.y = p.y; a.path = []; tripStep(a); }
+    return;
+  }
+  if (a.room === LIFT_RIDE && (t.liftT -= dt) <= 0) enterVia(a, t.liftTo, t.liftFrom);
+}
+/** Uklízečka s mopem: když stojí na svém místě, vytírá kolem sebe (kousek sem, kousek tam). */
+function mopTick(a, dt) {
+  if (!a.def.mop || a.trip || a.paused || a.path.length || a.sit || !Rooms[a.room] || a.room === 'uklid') return;
+  a.mopT = (a.mopT ?? 2 + Math.random() * 3) - dt;
+  if (a.mopT > 0) return;
+  a.mopT = 3 + Math.random() * 4;
+  const e = a.schedIdx >= 0 ? sched(a.def)[a.schedIdx] : null;
+  if (!e || e.room !== a.room) return;
+  const r = Rooms[a.room], p = r.grid.nearest(U.clamp(e.x + (Math.random() * 2 - 1) * 170, 80, r.width - 80), U.clamp(e.y + (Math.random() * 2 - 1) * 40, FLOOR_TOP + 120, 680));
+  a.walkTo(p.x, p.y);
 }
 
 // ---------------------------------------------------------------------
 //  Interakce
 // ---------------------------------------------------------------------
 function npcsInRoom() { return Object.values(G.npcs).filter((a) => a.room === G.room.id); }
+/** Dá se na objekt kliknout? (V rage módu i na věci bez popisu – židle, kytky, okna…) */
+function isHot(o) { return !isHidden(o) && (o.interactive || (Rage.on && Rage.can(o))); }
+/** Objekt s `hidden: (g) => …` je (zatím) mimo hru – nekreslí se a nedá se použít. */
+function isHidden(o) { return !!(o.hidden && U.val(o.hidden, api)); }
 
 /** pad = tolerance v pixelech světa (pro dotyk prstem). */
 function hitTest(wx, wy, pad = 0) {
   const grow = (r) => ({ x: r.x - pad, y: r.y - pad, w: r.w + pad * 2, h: r.h + pad * 2 });
   const npcs = npcsInRoom().sort((a, b) => b.y - a.y);
   for (const n of npcs) if (U.inRect(grow(n.hitRect()), wx, wy)) return { kind: 'npc', ref: n };
-  const objs = G.room.objects.filter((o) => o.interactive).sort((a, b) => (b.wall ? -1e4 : 0) + b.y - ((a.wall ? -1e4 : 0) + a.y));
+  const objs = G.room.objects.filter(isHot).sort((a, b) => (b.wall ? -1e4 : 0) + b.y - ((a.wall ? -1e4 : 0) + a.y));
   for (const o of objs) {
     const extra = o.sign ? 44 : 0;
     if (U.inRect(grow({ x: o.x - o.w / 2, y: o.y - o.h - extra, w: o.w, h: o.h + extra }), wx, wy)) return { kind: 'obj', ref: o };
@@ -423,7 +555,7 @@ function hitTest(wx, wy, pad = 0) {
 
 function approachNpc(n) {
   const grid = Rooms[n.room].grid, p = G.player;
-  const tf = n.def.talkFrom; // volitelné: odkud se s NPC mluví (posun vůči NPC)
+  const tf = typeof n.def.talkFrom === 'function' ? n.def.talkFrom(n) : n.def.talkFrom; // volitelné: odkud se s NPC mluví (posun vůči NPC)
   if (tf) return grid.nearest(n.x + tf.dx, n.y + tf.dy);
   const c = [[-80, 6], [80, 6], [0, 80], [-76, 60], [76, 60], [-108, 0], [108, 0]]
     .map(([dx, dy]) => ({ x: n.x + dx, y: n.y + dy }))
@@ -434,6 +566,12 @@ function approachNpc(n) {
 }
 
 function hotspotLabel(h) {
+  if (Rage.on) {
+    if (h.kind === 'npc') return { verb: 'SEŘVAT', name: h.ref.name };
+    const o = h.ref;
+    if (o.to || o.panel) return { verb: o.verb || 'Jít', name: U.val(o.name, api) };
+    return { verb: Rage.isBroken(o) ? 'Rozbité' : Rage.verb(o), name: Rage.objName(o) };
+  }
   if (G.selItem) {
     const it = D.items[G.selItem] || { name: G.selItem };
     return { verb: `Použít: ${it.name} na`, name: h.kind === 'npc' ? h.ref.name : U.val(h.ref.name, api) };
@@ -446,7 +584,7 @@ function hotspotLabel(h) {
 function interact(h, tries = 0) {
   G.marker = null;
   const p = G.player;
-  if (tries === 0) G.useItem = G.selItem; // předmět, který se použije po příchodu
+  if (tries === 0) G.useItem = Rage.on ? null : G.selItem; // předmět, který se použije po příchodu
   if (h.kind === 'npc') {
     const n = h.ref, ap = approachNpc(n);
     G.pending = { h, at: { x: n.x, y: n.y }, t: 0, tries };
@@ -467,12 +605,17 @@ function arrive(h, tries) {
     if (n.room !== p.room) return;
     if (U.dist(p.x, p.y, n.x, n.y) > 190) { if (tries < 3) interact(h, tries + 1); return; }
     p.facing = n.x > p.x ? 1 : -1;
-    n.facing = -p.facing;
+    if (!n.sit) n.facing = -p.facing; // kdo sedí, zůstane otočený ke stolu
+
+    if (Rage.on) return Rage.scene(n);
     if (G.useItem) return Inv.useOn(h);
-    Dialog.start(n.def.dialog, n);
+    // s nepřátelskou postavou se mluví jen o tom, co je nutné pro quest – jinak odmítne
+    if (!Dialog.willTalk(n)) return Dialog.refuse(n);
+    Dialog.start(n.def.dialog, n, null, true);
   } else {
     const o = h.ref;
     if (Math.abs(o.x - p.x) > 12) p.facing = o.x > p.x ? 1 : -1;
+    if (Rage.on && Rage.can(o)) return Rage.smash(o);
     if (G.useItem) return Inv.useOn(h);
     useObject(o);
   }
@@ -494,7 +637,9 @@ const Inv = {
     UI.refresh();
   },
   click(id) {
+    if (Rage.on) return api.say('Inventář?! TEĎ NE!', 'player');
     const it = D.items[id] || {};
+    if (it.onClick) { this.select(null); return it.onClick(api); }
     if (it.detail) { this.select(null); return Detail.open(id); }
     this.select(G.selItem === id ? null : id);
   },
@@ -507,6 +652,139 @@ const Inv = {
     this.select(null);
     if (res === true) api.take(item);
     else if (!res) api.say(this.FAIL[Math.floor(Math.random() * this.FAIL.length)]);
+  },
+};
+
+// ---------------------------------------------------------------------
+//  RAGE MÓD – stres na 10/10: obrazovka zrudne, hráč je svalnatý ďábel.
+//  Má D.rage.seconds (15) reálných sekund na to, aby seřval libovolné NPC.
+//  Do té doby může ničit věci (D.rage.types podle typu objektu, nebo o.rage).
+//  Seřvání = scénka v bublinách, infarkt, zatmění, další den na recepci se
+//  stresem 0. Rozbité věci jsou zase celé, seřvaná postava má vztah 1.
+//  Kdo nikoho nestihne seřvat, vybuchne (Nuke) a hra končí.
+// ---------------------------------------------------------------------
+const Rage = {
+  seq: null, i: -1, wait: 0, target: null,
+  get on() { return !!(G.state && G.state.rage); },
+  R() { return D.rage || {}; },
+  pick(a) { return Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a; },
+  type(o) { return (this.R().types || {})[o.type]; },
+  can(o) { return !o.to && !o.panel && !!(o.rage || this.type(o) || o.interactive); },
+  isBroken(o) { return !!(G.state.rage && G.state.rage.broken[o.id]); },
+  verb(o) { const t = this.type(o); return (t && t.verb) || 'Rozmlátit'; },
+  objName(o) { return U.val(o.name, api) || (this.type(o) || {}).name || 'Věc'; },
+  start() {
+    if (Dialog.def) Dialog.end(true);
+    G.state.rage = { left: this.R().seconds || 15, broken: {} }; // reálné sekundy
+    Inv.select(null);
+    G.player.stop(); G.pending = null; G.mode = 'play';
+    G.shake = 0.9;
+    Sound.sfx('rage');
+    say('player', this.pick(this.R().roar || ['AAAARGH!']), 'rage');
+    UI.rage(true);
+    if (D.onRageStart) D.onRageStart(api);
+  },
+  smash(o) {
+    if (this.isBroken(o)) return say('player', this.pick(this.R().again || ['Už je to rozbitý.']), 'rage');
+    G.state.rage.broken[o.id] = 1;
+    const t = this.type(o) || {};
+    say('player', U.val(o.rage, api) || this.pick(t.lines || this.R().fallback || ['*kopne do toho*']), 'rage');
+    Sound.sfx('smash');
+    G.shake = 0.45;
+  },
+  /** Scénka seřvání: hráčovy věty v bublinách, chycení za srdce, reakce postavy, zatmění. */
+  scene(n) {
+    G.mode = 'rage';
+    G.player.stop(); n.stop(); n.paused = true;
+    G.bubbles.clear();
+    const R = this.R(), d = (R.npcs || {})[n.id] || (R.generic ? R.generic(n) : { lines: ['Ty…!'] });
+    this.seq = [...d.lines.map((l) => ['player', l, 'rage']), ['player', this.pick(R.heart || ['*chytí se za srdce*']), 'rage', 'heart']];
+    if (d.reply) this.seq.push([n.id, d.reply]);
+    this.i = -1; this.wait = 0.2; this.target = n.id;
+  },
+  /** Čas vypršel a nikoho jsi neseřval: hráč vybuchne (atomový hřib nad budovou, konec hry). */
+  timeout() {
+    G.mode = 'rage'; G.player.stop(); G.pending = null;
+    G.bubbles.clear();
+    this.seq = [['player', this.pick(this.R().timeout || ['…VYBOUCHNU!!!']), 'rage']];
+    this.i = -1; this.wait = 0.1; this.target = null; this.boom = true;
+  },
+  tick(dt) {
+    if (!this.seq || G.fadeDir) return;
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    this.i += 1;
+    if (this.i < this.seq.length) {
+      const [who, text, style, sfx] = this.seq[this.i];
+      say(who, text, style);
+      const b = G.bubbles.get(who === 'player' ? 'player' : who);
+      this.wait = 1.5 + text.length * 0.05;
+      if (b) b.t = this.wait + 0.6;
+      if (style === 'rage') G.shake = 0.3;
+      if (sfx) Sound.sfx(sfx);
+    } else if (this.boom) {
+      this.boom = false; this.seq = null;
+      G.fadeSpeed = 2.5; G.fadeDir = 1;
+      G.fadeCb = () => Nuke.start();
+    } else {
+      G.fadeSpeed = 0.6; G.fadeDir = 1;
+      G.fadeCb = () => this.collapse(this.target);
+    }
+  },
+  skip() { if (G.mode === 'rage' && !G.fadeDir) this.wait = 0; },
+  collapse(id) {
+    const st = G.state.rage || { broken: {} }, broken = Object.keys(st.broken).length;
+    G.state.rage = null; this.seq = null;
+    UI.rage(false);
+    if (id && G.npcs[id]) { G.npcs[id].paused = false; Relations.change(id, 1 - api.rel(id), true); }
+    G.state.flags.infarcts = (G.state.flags.infarcts || 0) + 1;
+    api.setStat('stress', 0);
+    G.player.stop(); G.bubbles.clear();
+    G.mode = 'dayend';
+    UI.showDayEnd(D.rageEnd ? D.rageEnd(api, id, broken) : { title: 'Infarkt', text: '', stats: [] });
+  },
+  /** Zbývající čas na seřvání (reálné sekundy) – odpočítává se jen při hraní. */
+  countdown(dt) {
+    const st = G.state.rage;
+    st.left = (st.left ?? this.R().seconds ?? 15) - dt;
+    if (st.left <= 0) { st.left = 0; this.timeout(); }
+  },
+  /** Rozbitá věc: převrácená (malé věci), nakřivo a popraskaná (velké a na zdi), trosky kolem. */
+  drawBroken(c, o, t) {
+    let h = 0; for (const ch of o.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = (k) => { const x = Math.sin(h * 0.001 + k * 12.9898) * 43758.5453; return x - Math.floor(x); };
+    const big = o.w > 200 || o.wall || (this.type(o) || {}).crack;
+    c.save();
+    if (o.wall) {
+      const cy0 = o.y - o.h / 2;
+      c.translate(o.x, cy0); c.rotate((rnd(1) < 0.5 ? -1 : 1) * (0.18 + rnd(2) * 0.25)); c.translate(-o.x, -cy0);
+    } else if (!big) {
+      const dir = rnd(1) < 0.5 ? -1 : 1, px = o.x + dir * o.w / 2, ang = dir * Math.min(1.35, 0.35 + 70 / Math.max(40, o.w));
+      c.translate(px, o.y); c.rotate(ang); c.translate(-px, -o.y);
+    }
+    o.P.draw(c, o, t, api);
+    c.restore();
+    // praskliny
+    if (big) {
+      c.save(); c.strokeStyle = 'rgba(25,20,20,0.75)'; c.lineWidth = 2;
+      const top = o.y - o.h, cx = o.x + (rnd(2) - 0.5) * o.w * 0.5, cy = top + o.h * (0.3 + rnd(3) * 0.4);
+      for (let i = 0; i < 6; i++) {
+        const a = rnd(10 + i) * Math.PI * 2, len = 18 + rnd(20 + i) * Math.min(o.w, o.h) * 0.45;
+        c.beginPath(); c.moveTo(cx, cy);
+        c.lineTo(cx + Math.cos(a) * len * 0.5 + (rnd(30 + i) - 0.5) * 8, cy + Math.sin(a) * len * 0.5);
+        c.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len); c.stroke();
+      }
+      c.restore();
+    }
+    // trosky na zemi
+    const fy = o.wall ? G.room.floorTop + 36 : o.y;
+    for (let i = 0; i < 9; i++) {
+      const x = o.x + (rnd(40 + i) - 0.5) * (o.w + 50), y = fy + (rnd(60 + i) - 0.3) * 22, kind = rnd(80 + i);
+      c.fillStyle = kind < 0.35 ? '#f4f1ea' : kind < 0.7 ? 'rgba(170,200,215,0.9)' : '#5b4636';
+      c.save(); c.translate(x, y); c.rotate(rnd(90 + i) * 3);
+      if (kind < 0.35) c.fillRect(-7, -4, 14, 8); else { c.beginPath(); c.moveTo(-5, 3); c.lineTo(0, -5); c.lineTo(6, 2); c.closePath(); c.fill(); }
+      c.restore();
+    }
   },
 };
 
@@ -550,7 +828,7 @@ function nearestHotspot() {
   let best = null, bd = 115;
   for (const n of npcsInRoom()) { const d = U.dist(p.x, p.y, n.x, n.y); if (d < bd) { bd = d; best = { kind: 'npc', ref: n }; } }
   for (const o of G.room.objects) {
-    if (!o.interactive) continue;
+    if (!isHot(o)) continue;
     const sp = standPoint(o), d = U.dist(p.x, p.y, sp.x, sp.y);
     if (d < bd) { bd = d; best = { kind: 'obj', ref: o }; }
   }
@@ -604,11 +882,16 @@ const Lift = {
 //  Dialogový systém
 // ---------------------------------------------------------------------
 const Dialog = {
-  def: null, id: null, ent: null, nodeId: null,
-  start(id, ent, node) {
+  def: null, id: null, ent: null, nodeId: null, npcId: null, cold: false,
+  /** byPlayer = hráč na postavu klikl (ne telefon, ne předvolání). */
+  start(id, ent, node, byPlayer) {
     const def = D.dialogs[id];
     if (!def) { console.warn('Chybí dialog', id); return; }
+    if (Rage.on) return;
     this.def = def; this.id = id; this.ent = ent;
+    this.npcId = ent instanceof Actor ? ent.id : (def.who && D.npcs[def.who] ? def.who : null);
+    // nepřátelská postava (vztah 1) mluví jen o tom, co je nutné (volby s do/next nebo key: true)
+    this.cold = !!byPlayer && !!this.npcId && api.rel(this.npcId) <= 1;
     G.mode = 'dialog';
     G.player.stop();
     G.bubbles.clear();
@@ -638,18 +921,55 @@ const Dialog = {
     if (!silent) {
       if (node.do) node.do(api);
       if (G.mode !== 'dialog') return;
-      this.lines(node.who || this.def.who || 'npc', U.val(node.text, api));
+      this.lines(node.who || this.def.who || 'npc', U.val(this.toneText(node), api));
     }
     this.showChoices(node);
   },
   showChoices(node) {
     const list = (U.val(node.choices, api) || [])
       .map((c, i) => ({ c, k: `${this.id}:${this.nodeId}:${i}` }))
-      .filter(({ c, k }) => (!c.if || c.if(api)) && !(c.once && G.state.seen[k]));
+      .filter(({ c, k }) => (!c.if || c.if(api)) && !(c.once && G.state.seen[k]) && this.relOk(c));
     const buttons = list.map(({ c, k }) => ({ text: U.val(c.text, api), fn: () => this.choose(c, k) }));
     if (node.next) buttons.push({ text: 'Pokračovat…', fn: () => this.goto(U.val(node.next, api)) });
     else buttons.push({ text: this.exitText(node), fn: () => this.end(), exit: true });
     UI.dialogChoices(buttons);
+  },
+  /** Vztah s postavou, se kterou se mluví (3 = neutrálně, když s nikým). */
+  relNow() { return this.npcId ? api.rel(this.npcId) : 3; },
+  /** Uzel může mít hostile (vztah ≤ 2) a friendly (vztah ≥ 4). Funkce vracející nic = použije se text. */
+  toneText(node) {
+    const r = this.relNow();
+    const pick = (t) => { const v = U.val(t, api); return v || null; };
+    if (r <= 2 && node.hostile) return pick(node.hostile) || node.text;
+    if (r >= 4 && node.friendly) return pick(node.friendly) || node.text;
+    return node.text;
+  },
+  /** Volba může mít minRel / maxRel. Nepřátelská postava ukáže jen klíčové volby. */
+  relOk(c) {
+    const r = this.relNow();
+    if (c.minRel && r < c.minRel) return false;
+    if (c.maxRel && r > c.maxRel) return false;
+    if (this.cold && !this.isKey(c)) return false;
+    return true;
+  },
+  /** Klíčová volba (posouvá hru): key: true, nebo má do / next. Čistý pokec (jen reply) klíčový není. */
+  isKey(c) { return c.key != null ? !!c.key : !!(c.next || c.do); },
+  /** Promluví postava s hráčem? Při vztahu 1 jen tehdy, když má klíčovou volbu (quest). */
+  willTalk(n) {
+    if (api.rel(n.id) > 1) return true;
+    const id = n.def.dialog, def = D.dialogs[id];
+    if (!def) return true;
+    const nodeId = U.val(def.start, api) || 'start', node = def.nodes[nodeId];
+    if (!node || node.next) return true;
+    const saved = this.npcId; this.npcId = n.id;
+    const ok = (U.val(node.choices, api) || []).some((c, i) => (!c.if || c.if(api)) && !(c.once && G.state.seen[`${id}:${nodeId}:${i}`]) && this.isKey(c) && (!c.minRel || api.rel(n.id) >= c.minRel));
+    this.npcId = saved;
+    return ok;
+  },
+  refuse(n) {
+    const lines = U.val(n.def.refuse, api) || D.refuseLines || ['S tebou nemluvím.'];
+    say(n.id, Array.isArray(lines) ? lines[Math.floor(Math.random() * lines.length)] : lines);
+    if (D.onRefuse) D.onRefuse(api, n.id);
   },
   /** Text tlačítka pro ukončení: node.exitText / def.exitText, jinak výchozí. */
   exitText(node) { return U.val((node && node.exitText) || this.def.exitText, api) || (this.def.who === 'narrator' ? 'Odejít' : 'Ukončit rozhovor'); },
@@ -662,20 +982,25 @@ const Dialog = {
       if (m) Sound.key(m[1] === '✱' ? '*' : m[1]); else if (/^Zavolat/.test(said || '')) Sound.sfx('dial');
     }
     if (c.sfx) Sound.sfx(c.sfx);
-    if (this.def.who === 'narrator') this.line('player', `▸ ${said}`, 'action');
+    // speak: true = i v rozhovoru s vypravěčem (telefon) to hráč řekne nahlas, ne jako akci
+    if (this.def.who === 'narrator' && !c.speak) this.line('player', `▸ ${said}`, 'action');
     else this.line('player', said);
     if (c.do) c.do(api);
     if (G.mode !== 'dialog') return;
     if (c.reply) this.lines(c.replyWho || this.def.who || 'npc', U.val(c.reply, api));
     if (c.end) { UI.dialogChoices([{ text: this.exitText(this.def.nodes[this.nodeId]), fn: () => this.end(), exit: true }]); return; }
-    if (c.next) this.goto(c.next); else this.goto(this.nodeId, true);
+    if (c.next) this.goto(U.val(c.next, api)); else this.goto(this.nodeId, true);
   },
   end(noMode) {
-    if (this.def && this.def.sound && this.def.sound.close) Sound.sfx(this.def.sound.close);
+    const def = this.def;
+    if (def && def.sound && def.sound.close) Sound.sfx(def.sound.close);
     if (this.ent instanceof Actor) this.ent.paused = false;
     this.def = null; this.ent = null;
     UI.dialogClose();
-    if (!noMode) { G.mode = 'play'; saveGame(true); }
+    if (!noMode) G.mode = 'play';
+    // onEnd(g): co se stane po skončení rozhovoru (např. stres po marném rozhovoru s Frantou)
+    if (def && def.onEnd) def.onEnd(api);
+    if (!noMode) saveGame(true);
   },
 };
 
@@ -737,16 +1062,17 @@ const UI = {
       case 'resume': resume(); break;
       case 'save': saveGame(); break;
       case 'mainmenu':
-        if (G.mode !== 'dayend') saveGame(true);
+        if (G.mode === 'nuke') setupWorld(newState()); // po konci hry: v menu běží nová, čistá kancelář
+        else if (G.mode !== 'dayend') saveGame(true);
         G.mode = 'menu'; this.refreshMenu(); this.showScreen('scr-menu'); break;
       case 'nextday': nextDay(); break;
       case 'fullscreen': Mobile.toggleFullscreen(); break;
     }
   },
   showScreen(id) {
-    ['scr-menu', 'scr-name', 'scr-pause', 'scr-settings', 'scr-help', 'scr-dayend'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
+    ['scr-menu', 'scr-name', 'scr-pause', 'scr-settings', 'scr-help', 'scr-dayend', 'scr-gameover'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
     this.current = id;
-    $('hud').classList.toggle('hidden', G.mode === 'menu');
+    $('hud').classList.toggle('hidden', G.mode === 'menu' || G.mode === 'nuke');
   },
   refresh() {
     if (!G.state) return;
@@ -770,7 +1096,7 @@ const UI = {
       const d = document.createElement('div');
       d.className = 'inv-item' + (G.selItem === id ? ' sel' : '') + (it.detail ? ' has-detail' : '');
       const hintTxt = it.detail ? '<i>Klikni pro zobrazení</i>' : G.selItem === id ? '<i>Vybráno – klikni na věc nebo postavu</i>' : '';
-      d.innerHTML = `${it.icon}<div class="tip"><b>${it.name}</b>${it.desc || ''}${hintTxt ? '<br>' + hintTxt : ''}</div>`;
+      d.innerHTML = `${it.svg || it.icon}<div class="tip"><b>${it.name}</b>${it.desc || ''}${hintTxt ? '<br>' + hintTxt : ''}</div>`;
       d.addEventListener('click', () => Inv.click(id));
       inv.appendChild(d);
     }
@@ -786,7 +1112,6 @@ const UI = {
       ob.appendChild(d);
     }
     $('room-name').textContent = G.room ? G.room.name : '';
-    $('clock-karma').textContent = `Karma: ${G.state.flags.karma || 0}`;
     const pk = $('clock-perks');
     pk.innerHTML = '';
     for (const id of G.state.perks) {
@@ -803,15 +1128,49 @@ const UI = {
     const box = $('clock-stats');
     if (!box.childElementCount) {
       for (const s of D.stats || []) {
-        box.insertAdjacentHTML('beforeend', `<div class="stat" title="${s.name}"><span>${s.icon}</span><div class="bar"><i id="stat-${s.id}" style="background:${s.color}"></i></div></div>`);
+        box.insertAdjacentHTML('beforeend', `<div class="stat s-${s.id}${s.segments ? ' seg' : ''}" title="${s.name}"><span>${s.icon}</span><div class="bar"${s.segments ? ` style="--seg:${s.max || 100}"` : ''}><i id="stat-${s.id}" style="background:${s.color}"></i></div></div>`);
       }
     }
-    for (const s of D.stats || []) { const el = $('stat-' + s.id); if (el) el.style.width = api.stat(s.id) + '%'; }
+    for (const s of D.stats || []) {
+      const el = $('stat-' + s.id);
+      if (!el) continue;
+      const v = api.stat(s.id), max = s.max || 100;
+      el.style.width = (v / max) * 100 + '%';
+      if (s.segments) el.closest('.stat').title = `${s.name}: ${Math.round(v)}/${max}`;
+      // varování: stres vysoko (warnAt), energie nízko (warnBelow)
+      el.closest('.stat').classList.toggle('warn', (s.warnAt != null && v >= s.warnAt) || (s.warnBelow != null && v <= s.warnBelow));
+    }
+  },
+  /** Krátké „+10“ / „−8“ u ukazatele statu. */
+  statPop(k, n) {
+    const bar = $('stat-' + k);
+    if (!bar) return;
+    const host = bar.closest('.stat'), el = document.createElement('em');
+    el.className = `stat-pop s-${k} ${n > 0 ? 'up' : 'down'}`;
+    el.textContent = (n > 0 ? '+' : '−') + Math.max(1, Math.round(Math.abs(n)));
+    host.appendChild(el);
+    setTimeout(() => el.remove(), 1700);
+    host.classList.remove('flash'); void host.offsetWidth; host.classList.add('flash');
+  },
+  /** Rage banner: nejdřív velký nápis, pak odpočet nahoře. */
+  rage(on) {
+    const el = $('rage');
+    $('ui').classList.toggle('rage-on', on);
+    el.classList.toggle('hidden', !on);
+    clearTimeout(this.rageT);
+    if (on) { el.classList.add('big'); this.rageT = setTimeout(() => el.classList.remove('big'), 2600); this.updateClock(); }
+    this.refresh(); // úkoly: v rage módu jen „seřvi někoho“
   },
   updateClock() {
     if (!G.state) return;
-    $('clock-day').textContent = `${api.dayName} · den ${api.day}`;
+    const ot = D.overtimeFrom != null && api.hour >= D.overtimeFrom;
+    $('clock').classList.toggle('overtime', ot);
+    $('clock-day').textContent = ot ? `⏰ PŘESČAS · den ${api.day}` : `${api.dayName} · den ${api.day}`;
     $('clock-time').textContent = api.timeStr;
+    if (Rage.on) {
+      const left = Math.max(0, Math.ceil(G.state.rage.left ?? 0));
+      $('rage-time').textContent = `${left} s na to, abys někoho seřval`;
+    }
   },
   toast(text) {
     const el = document.createElement('div');
@@ -831,8 +1190,13 @@ const UI = {
     $('dialog').classList.remove('hidden');
     $('ui').classList.add('in-dialog');
     $('hint').innerHTML = '';
-    this.portraitEnt = ent;
+    this.portraitEnt = ent; this.dialogEnt = ent;
     this.lineQueue = []; this.typing = null; this.gap = 0; this.pendingButtons = null; this.choiceFns = [];
+    this.setSpeaker(ent);
+  },
+  /** Jméno + role nad portrétem. */
+  setSpeaker(ent) {
+    this.portraitEnt = ent;
     const nm = $('dlg-name');
     nm.textContent = ent ? U.val(ent.name, api) : '';
     const role = ent && ent.def && ent.def.role;
@@ -847,6 +1211,8 @@ const UI = {
     const tn = document.createTextNode('');
     p.appendChild(tn);
     $('dlg-log').appendChild(p);
+    // ve scénách s víc postavami se portrét přepne na toho, kdo právě mluví (hráč a vypravěč ho nemění)
+    if (l.cls === 'npc' && l.actor && l.actor.isNpc && l.actor !== this.portraitEnt) this.setSpeaker(l.actor);
     if (l.actor) l.actor.talkT = Math.min(3.5, 0.8 + l.text.length * 0.03);
     if (instant || !Settings.typing || l.cls === 'player' || l.cls === 'action') {
       tn.nodeValue = l.text;
@@ -898,7 +1264,7 @@ const UI = {
       this.choiceFns.push(b.fn);
     });
   },
-  dialogClose() { $('dialog').classList.add('hidden'); $('ui').classList.remove('in-dialog'); this.portraitEnt = null; this.lineQueue = []; this.typing = null; this.pendingButtons = null; },
+  dialogClose() { $('dialog').classList.add('hidden'); $('ui').classList.remove('in-dialog'); this.portraitEnt = null; this.dialogEnt = null; this.lineQueue = []; this.typing = null; this.pendingButtons = null; },
   toggleConsole() { this.consoleOpen = !this.consoleOpen; $('devconsole').classList.toggle('hidden', !this.consoleOpen); if (this.consoleOpen) renderConsole(); },
   showDayEnd(s) {
     $('dayend-title').textContent = s.title;
@@ -928,11 +1294,20 @@ function initInput() {
   cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; const p = toWorld(e); Object.assign(G.mouse, p, { in: true }); });
   cv.addEventListener('pointerleave', () => { G.mouse.in = false; });
   cv.addEventListener('pointerdown', (e) => {
+    if (G.mode === 'rage') { Rage.skip(); return; }
     if (G.mode !== 'play' || e.button !== 0) return;
     const p = toWorld(e);
     const touch = e.pointerType === 'touch';
     if (!touch) Object.assign(G.mouse, p, { in: true });
     else G.mouse.in = false;
+    // dvojklik (dvojí ťuknutí) = rozběhnout se tam, kam už postava jde; druhou interakci nespouští
+    const now = performance.now(), dbl = now - (G.tapT || 0) < 380 && Math.hypot(p.x - G.tapX, p.y - G.tapY) < 40;
+    G.tapT = dbl ? 0 : now; G.tapX = p.x; G.tapY = p.y;
+    if (dbl) {
+      if (G.player.path.length && canRun()) G.player.running = true;
+      else if (G.player.path.length && D.run) api.say(D.run.tiredText || 'Na běhání nemám sílu.');
+      return;
+    }
     const h = hitTest(p.wx, p.wy, touch ? 14 * G.textScale : 0);
     if (h) { interact(h); return; }
     if (G.selItem) Inv.select(null); // klik na podlahu zruší vybraný předmět
@@ -950,7 +1325,7 @@ function initInput() {
     if (e.repeat) return;
     if (G.mode === 'lift') { if (k === 'escape') Lift.close(); return; }
     if (G.mode === 'rel') { if (k === 'escape') Rel.close(); return; }
-    if (G.mode === 'desktop') { if (k === 'escape') Desk.close(); return; }
+    if (G.mode === 'desktop') { if (k === 'escape') Desk.escape(); return; }
     if (G.mode === 'dialog') {
       if (UI.busy() && (k === ' ' || k === 'enter' || /^[1-9]$/.test(k))) { UI.skip(); return; }
       const n = parseInt(k, 10);
@@ -959,6 +1334,7 @@ function initInput() {
       return;
     }
     if (G.mode === 'detail') { if (k === 'escape') Detail.close(); return; }
+    if (G.mode === 'rage') { if (k === ' ' || k === 'enter' || k === 'e') Rage.skip(); return; }
     if (k === 'escape') {
       if (G.mode === 'play' && G.selItem) { Inv.select(null); return; }
       if (G.mode === 'play') pause();
@@ -970,9 +1346,24 @@ function initInput() {
       const h = nearestHotspot();
       if (h) interact(h);
     }
+    // TESTOVÁNÍ: R okamžitě spustí rage mód (stres na maximum, 10/10)
+    if (G.mode === 'play' && k === 'r' && !Rage.on && !G.fadeDir) { api.setStat('stress', statMax('stress')); Rage.start(); }
   });
   window.addEventListener('keyup', (e) => { G.keys[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => { G.keys = {}; });
+}
+
+/** Smí hráč běžet? (dost energie, viz D.run) */
+function canRun() { return !!D.run && G.state && api.stat('energy') >= D.run.minEnergy; }
+/** Běh stojí energii navíc; když energie klesne pod hranici, hráč přejde do chůze. */
+function runTick(dt) {
+  const p = G.player;
+  if (p.running && p.moving && D.run) {
+    G.runAcc = (G.runAcc || 0) + D.run.cost * dt;
+    if (!canRun()) p.running = false;
+  }
+  // energie se odečítá po kouscích (a zbytek hned po doběhnutí)
+  if (G.runAcc >= 0.5 || (G.runAcc > 0 && !p.running)) { api.mod('energy', -G.runAcc); G.runAcc = 0; }
 }
 
 function keyboardMove(dt) {
@@ -981,7 +1372,7 @@ function keyboardMove(dt) {
   const dy = (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0);
   p.kbMoving = false;
   if (!dx && !dy) return;
-  p.stop(); G.pending = null; G.marker = null;
+  p.stop(); p.sit = null; p.eat = false; G.pending = null; G.marker = null;
   const len = Math.hypot(dx, dy), sp = p.speed * dt;
   const nx = p.x + (dx / len) * sp, ny = p.y + (dy / len) * sp * 0.8;
   const grid = G.room.grid;
@@ -993,28 +1384,233 @@ function keyboardMove(dt) {
 }
 
 // ---------------------------------------------------------------------
+//  KONEC HRY: budova Corpora zvenku vybuchne atomovým hřibem
+//  (když hráč v rage módu nikoho nestihne seřvat). Uložená hra se smaže.
+// ---------------------------------------------------------------------
+const Nuke = {
+  t: 0, boomed: false, shown: false,
+  BOOM: 1.7, // kdy to bouchne (s)
+  start() {
+    G.state.rage = null; Rage.seq = null;
+    UI.rage(false);
+    G.bubbles.clear(); G.player.stop(); G.pending = null;
+    G.mode = 'nuke'; this.t = 0; this.boomed = false; this.shown = false;
+    G.fade = 1; G.fadeDir = -1; G.fadeSpeed = 1.2;
+    $('hud').classList.add('hidden');
+    $('toasts').innerHTML = '';
+    Sound.setRoom(null); // ticho venku, jen vítr… a pak rána
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+  },
+  tick(dt) {
+    this.t += dt;
+    if (!this.boomed && this.t >= this.BOOM) { this.boomed = true; Sound.sfx('nuke'); }
+    if (!this.shown && this.t >= 6.2) { this.shown = true; UI.showScreen('scr-gameover'); }
+  },
+  rnd(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); },
+  draw(c) {
+    const W = VIEW_W, H = VIEW_H, GY = 600, BX = 640, BW = 270, BH = 380, t = this.t;
+    const k = Math.max(0, t - this.BOOM);            // čas od výbuchu
+    const e = 1 - Math.pow(1 - Math.min(1, k / 2.8), 3); // růst hřibu (ease-out)
+    const heat = Math.max(0, 1 - k / 4.5);              // ohnivá koule chladne v kouř
+    c.save();
+    const sh = k > 0 ? Math.max(0, 26 - k * 8) : Math.max(0, (t - 0.9) / 0.8) * 3;
+    if (sh > 0) c.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+
+    // obloha
+    const sky = c.createLinearGradient(0, 0, 0, GY);
+    sky.addColorStop(0, '#3d6fa6'); sky.addColorStop(0.7, '#9cc0dc'); sky.addColorStop(1, '#f3c79a');
+    c.fillStyle = sky; c.fillRect(-40, -40, W + 80, GY + 40);
+    if (k > 0) {
+      c.fillStyle = `rgba(255,110,20,${Math.min(0.75, k * 0.6) * (0.55 + heat * 0.45)})`; c.fillRect(-40, -40, W + 80, GY + 40);
+      c.fillStyle = `rgba(30,8,8,${Math.min(0.55, k * 0.12)})`; c.fillRect(-40, -40, W + 80, GY + 40);
+    } else {
+      c.fillStyle = '#fff4d6'; c.beginPath(); c.arc(1080, 150, 34, 0, Math.PI * 2); c.fill();
+    }
+
+    // panoráma města (po výbuchu se okolní domy naklání od středu)
+    const skyline = (seed, x0, x1, col, base) => {
+      let x = x0, i = seed;
+      while (x < x1) {
+        const w = 50 + this.rnd(i) * 70, h = base + this.rnd(i + 50) * 150, cx = x + w / 2;
+        const lean = k > 0 ? Math.sign(cx - BX) * Math.min(0.22, k * 0.25) * (1 - Math.min(1, Math.abs(cx - BX) / 900)) : 0;
+        c.save(); c.translate(cx, GY); c.rotate(lean);
+        c.fillStyle = col; c.fillRect(-w / 2, -h, w - 4, h);
+        c.fillStyle = k > 0 ? `rgba(255,150,60,${0.35 * heat})` : 'rgba(255,240,200,0.35)';
+        for (let wy = -h + 12; wy < -14; wy += 18) for (let wx = -w / 2 + 8; wx < w / 2 - 12; wx += 14) if (this.rnd(i * 7 + wx * 3 + wy) > 0.55) c.fillRect(wx, wy, 6, 8);
+        c.restore();
+        x += w; i += 1;
+      }
+    };
+    skyline(3, -40, BX - BW / 2 - 40, '#6b7d93', 120);
+    skyline(9, BX + BW / 2 + 40, W + 40, '#6b7d93', 120);
+    skyline(21, -60, BX - BW / 2 - 140, '#4d5b6e', 70);
+    skyline(33, BX + BW / 2 + 140, W + 60, '#4d5b6e', 70);
+
+    // zem a silnice
+    c.fillStyle = '#56663f'; c.fillRect(-40, GY, W + 80, H - GY + 40);
+    c.fillStyle = '#3b3e45'; c.fillRect(-40, GY + 52, W + 80, 58);
+    c.fillStyle = '#d9d2b8'; for (let x = -40; x < W + 40; x += 70) c.fillRect(x, GY + 79, 36, 4);
+
+    // budova Corpora (zmizí v záblesku)
+    if (k < 0.12) {
+      const L = BX - BW / 2, top = GY - BH;
+      const glass = c.createLinearGradient(L, 0, L + BW, 0);
+      glass.addColorStop(0, '#8fb0c9'); glass.addColorStop(0.5, '#c2d7e6'); glass.addColorStop(1, '#7e9db6');
+      c.fillStyle = '#4f5d6c'; c.fillRect(L - 8, top - 8, BW + 16, BH + 8);
+      c.fillStyle = glass; c.fillRect(L, top, BW, BH);
+      const angry = Math.max(0, (t - 0.5) / 1.1); // okna rudnou
+      for (let r = 0; r < 11; r++) for (let col = 0; col < 7; col++) {
+        const wx = L + 12 + col * 36, wy = top + 14 + r * 30;
+        const red = this.rnd(r * 13 + col + Math.floor(t * 9)) < angry;
+        c.fillStyle = red ? `rgba(230,30,10,${0.6 + 0.4 * Math.random()})` : (this.rnd(r * 7 + col) > 0.6 ? '#f6e7b4' : '#dbe8f2');
+        c.fillRect(wx, wy, 26, 20);
+      }
+      c.fillStyle = '#4f5d6c'; c.fillRect(BX - 40, GY - 50, 80, 50);
+      c.fillStyle = '#a8c3d6'; c.fillRect(BX - 34, GY - 44, 32, 44); c.fillRect(BX + 2, GY - 44, 32, 44);
+      // reklama na střeše
+      c.fillStyle = '#4f5d6c'; c.fillRect(BX - 70, top - 30, 6, 22); c.fillRect(BX + 64, top - 30, 6, 22);
+      c.fillStyle = '#ffffff'; c.fillRect(BX - 118, top - 74, 236, 48);
+      c.strokeStyle = '#e67e22'; c.lineWidth = 6; c.beginPath(); c.arc(BX - 88, top - 50, 13, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#2d3436'; c.font = '900 26px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillText('CORPORA a.s.', BX - 66, top - 49);
+      // z budovy se ozve řev
+      if (t > 0.35) {
+        const a = Math.min(1, (t - 0.35) * 3), jx = (Math.random() - 0.5) * 6, jy = (Math.random() - 0.5) * 4;
+        c.globalAlpha = a; c.fillStyle = '#c0392b'; c.font = '900 30px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center';
+        c.fillText('AAAAAAAAARGH!!!', BX + 270 + jx, top + 40 + jy); c.globalAlpha = 1;
+      }
+    }
+
+    if (k > 0) {
+      const capY = GY - 80 - 280 * e, R = 60 + 150 * e;
+      // přízemní vlna prachu
+      const rx = 120 + 1000 * Math.min(1, k / 2.4), ry = 26 + 34 * e;
+      c.fillStyle = `rgba(110,80,62,${0.9 - heat * 0.2})`;
+      c.beginPath(); c.ellipse(BX, GY + 8, rx, ry, 0, 0, Math.PI * 2); c.fill();
+      for (let i = 0; i < 26; i++) {      // valící se prach po horním okraji vlny
+        const a = Math.PI + (i / 25) * Math.PI, px = BX + Math.cos(a) * rx * 0.92, py = GY + 6 + Math.sin(a) * ry;
+        c.fillStyle = `rgba(${118 + (i % 5) * 6},${86 + (i % 4) * 5},68,0.92)`;
+        c.beginPath(); c.arc(px, py, (18 + 26 * e) * (0.7 + this.rnd(i) * 0.6), 0, Math.PI * 2); c.fill();
+      }
+      // sloup hřibu
+      const sw = 70 + 40 * e, bw = 120 + 60 * e;
+      const stem = c.createLinearGradient(0, capY, 0, GY);
+      stem.addColorStop(0, `rgb(${200 + 55 * heat | 0},${90 + 90 * heat | 0},${30 + 40 * heat | 0})`);
+      stem.addColorStop(1, `rgb(${120 + 60 * heat | 0},${70 + 30 * heat | 0},50)`);
+      c.fillStyle = stem;
+      c.beginPath(); c.moveTo(BX - sw / 2, capY + R * 0.2);
+      c.bezierCurveTo(BX - sw * 0.4, (capY + GY) / 2, BX - bw * 0.6, GY - 30, BX - bw, GY + 4);
+      c.lineTo(BX + bw, GY + 4);
+      c.bezierCurveTo(BX + bw * 0.6, GY - 30, BX + sw * 0.4, (capY + GY) / 2, BX + sw / 2, capY + R * 0.2);
+      c.closePath(); c.fill();
+      // prstenec kondenzace kolem sloupu
+      if (k > 0.4 && k < 3.4) {
+        const rr = 90 + (k - 0.4) * 120, a = Math.max(0, 0.7 - (k - 0.4) * 0.23);
+        c.strokeStyle = `rgba(255,255,255,${a})`; c.lineWidth = 10;
+        c.beginPath(); c.ellipse(BX, capY + 80 + R * 0.4, rr, rr * 0.22, 0, 0, Math.PI * 2); c.stroke();
+      }
+      // klobouk hřibu: valící se prstenec obláčků kolem žhavého jádra
+      const puff = (x, y, r, inner) => {
+        const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+        g.addColorStop(0, inner); g.addColorStop(1, `rgba(${70 + 90 * heat | 0},${40 + 30 * heat | 0},30,0.95)`);
+        c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+      };
+      const core = `rgb(255,${150 + 100 * heat | 0},${40 + 120 * heat | 0})`;
+      const warm = `rgb(${180 + 75 * heat | 0},${80 + 90 * heat | 0},${30 + 30 * heat | 0})`;
+      for (let i = 0; i < 14; i++) {        // spodní, tmavší okraj
+        const a = (i / 14) * Math.PI * 2 + k * 0.5;
+        puff(BX + Math.cos(a) * R * 0.85, capY + R * 0.18 + Math.sin(a) * R * 0.22, R * 0.36, warm);
+      }
+      for (let i = 0; i < 10; i++) {        // horní kopule
+        const a = Math.PI + (i / 9) * Math.PI;
+        puff(BX + Math.cos(a) * R * 0.62, capY - 10 + Math.sin(a) * R * 0.5, R * 0.42, warm);
+      }
+      puff(BX, capY - R * 0.05, R * 0.62, core);
+      // první záblesk ohnivé koule
+      if (k < 0.9) {
+        const fr = 60 + k * 420, a = 1 - k / 0.9;
+        const fb = c.createRadialGradient(BX, GY - 40, 0, BX, GY - 40, fr);
+        fb.addColorStop(0, `rgba(255,255,240,${a})`); fb.addColorStop(0.5, `rgba(255,200,80,${a * 0.8})`); fb.addColorStop(1, 'rgba(255,120,20,0)');
+        c.fillStyle = fb; c.beginPath(); c.arc(BX, GY - 40, fr, 0, Math.PI * 2); c.fill();
+      }
+      // tlaková vlna po zemi
+      if (k < 1.6) {
+        const wr = k * 900;
+        c.strokeStyle = `rgba(255,250,235,${0.8 * (1 - k / 1.6)})`; c.lineWidth = 7;
+        c.beginPath(); c.ellipse(BX, GY + 10, wr, wr * 0.13, 0, 0, Math.PI * 2); c.stroke();
+      }
+      // trosky
+      for (let i = 0; i < 28; i++) {
+        const vx = (this.rnd(i) - 0.5) * 900, vy = 380 + this.rnd(i + 9) * 520;
+        const x = BX + vx * k, y = GY - 120 - vy * k + 420 * k * k;
+        if (y > GY + 30) continue;
+        c.save(); c.translate(x, y); c.rotate(k * (4 + this.rnd(i + 3) * 8));
+        c.fillStyle = i % 3 ? '#2b2b30' : '#5b6b7c'; c.fillRect(-6, -4, 10 + this.rnd(i + 5) * 14, 8);
+        c.restore();
+      }
+      // žár přes celou scénu
+      const glow = c.createRadialGradient(BX, capY, 40, BX, capY, 760);
+      glow.addColorStop(0, `rgba(255,170,60,${0.45 * heat})`); glow.addColorStop(1, 'rgba(255,90,20,0)');
+      c.fillStyle = glow; c.fillRect(-40, -40, W + 80, H + 80);
+    }
+    c.restore();
+
+    // KONEC HRY
+    const ta = Math.max(0, Math.min(1, (t - 4.4) / 0.8));
+    if (ta > 0) {
+      c.fillStyle = `rgba(0,0,0,${0.45 * ta})`; c.fillRect(0, 0, W, H);
+      const z = 1 + (1 - ta) * 0.5;
+      c.save(); c.translate(W / 2, 290); c.scale(z, z);
+      c.globalAlpha = ta; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.shadowColor = '#ff2a00'; c.shadowBlur = 34;
+      c.fillStyle = '#ffffff'; c.font = '900 118px "Segoe UI", system-ui, sans-serif';
+      c.fillText(U.val((D.rage || {}).gameOverTitle, api) || 'KONEC HRY', 0, 0);
+      c.shadowBlur = 16; c.fillStyle = '#ffd6b0'; c.font = '800 46px "Segoe UI", system-ui, sans-serif';
+      c.fillText(U.val((D.rage || {}).gameOverText, api) || 'Vybuchl jsi.', 0, 92);
+      c.restore();
+    }
+    // záblesk
+    if (k > 0 && k < 1.1) { c.fillStyle = `rgba(255,255,255,${1 - k / 1.1})`; c.fillRect(0, 0, W, H); }
+  },
+};
+
+// ---------------------------------------------------------------------
 //  Update
 // ---------------------------------------------------------------------
 function update(dt) {
   G.time += dt;
   if (!G.state) return;
 
-  if (G.mode === 'play') {
+  // herní čas plyne ve hře i při práci na počítači (ve všech počítačích)
+  if (G.mode === 'play' || G.mode === 'desktop') {
     const dm = dt * (SPEED_LEN / (Settings.dayMinutes * 60));
     G.state.minutes += dm;
     tickStats(dm);
-    if (G.state.minutes >= dayLen()) { G.state.minutes = dayLen(); endDay(); }
+    if (G.state.minutes >= dayLen()) { G.state.minutes = dayLen(); if (G.mode === 'desktop') Desk.close(); if (Rage.on) Rage.timeout(); else endDay(); }
+    // stres na maximu → rage mód; kdo do 15 s nikoho neseřve, vybuchne
+    if (G.mode === 'play' && !G.fadeDir) {
+      if (!Rage.on && api.stat('stress') >= statMax('stress')) Rage.start();
+      else if (Rage.on) Rage.countdown(dt);
+    }
     UI.updateClock();
     updateSchedules();
-    keyboardMove(dt);
+    if (G.mode === 'play') keyboardMove(dt);
+    if (G.mode === 'desktop') Desk.tick();
+    runTick(dt);
   }
 
-  if (G.mode === 'play' || G.mode === 'menu' || G.mode === 'transition') {
+  if (G.mode === 'play' || G.mode === 'menu' || G.mode === 'transition' || G.mode === 'desktop') {
     G.player.update(dt);
-    for (const a of Object.values(G.npcs)) a.update(dt);
+    for (const a of Object.values(G.npcs)) { tripTick(a, dt); mopTick(a, dt); a.update(dt); }
   } else if (G.mode === 'dialog') {
     for (const a of [G.player, ...Object.values(G.npcs)]) a.talkT = Math.max(0, a.talkT - dt);
+  } else if (G.mode === 'nuke') {
+    Nuke.tick(dt);
+  } else if (G.mode === 'rage') {
+    Rage.tick(dt);
+    for (const a of [G.player, ...Object.values(G.npcs)]) a.talkT = Math.max(0, a.talkT - dt);
   }
+  G.shake = Math.max(0, G.shake - dt * 1.4);
 
   // NPC, ke kterému jdeme, se pohnul -> přepočítat cestu
   if (G.pending && G.mode === 'play') {
@@ -1048,9 +1644,9 @@ function update(dt) {
 
   // přechod mezi místnostmi
   if (G.fadeDir) {
-    G.fade += G.fadeDir * dt * 4;
-    if (G.fade >= 1) { G.fade = 1; G.fadeDir = -1; if (G.fadeCb) { G.fadeCb(); G.fadeCb = null; } }
-    else if (G.fade <= 0) { G.fade = 0; G.fadeDir = 0; if (G.mode === 'transition') G.mode = 'play'; }
+    G.fade += G.fadeDir * dt * (G.fadeSpeed || 4);
+    if (G.fade >= 1) { G.fade = 1; G.fadeDir = -1; if (G.fadeCb) { const cb = G.fadeCb; G.fadeCb = null; cb(); } }
+    else if (G.fade <= 0) { G.fade = 0; G.fadeDir = 0; G.fadeSpeed = 0; if (G.mode === 'transition') G.mode = 'play'; }
   }
 
   for (const [id, b] of G.bubbles) { b.t -= dt; if (b.t <= 0) G.bubbles.delete(id); }
@@ -1141,16 +1737,23 @@ function drawRoom(c, room) {
 }
 
 function drawObj(c, o, t, glow) {
-  if (glow) { c.save(); c.shadowColor = 'rgba(255,214,90,0.95)'; c.shadowBlur = 16; }
-  o.P.draw(c, o, t, api);
+  if (glow) { c.save(); c.shadowColor = Rage.on ? 'rgba(255,60,30,0.95)' : 'rgba(255,214,90,0.95)'; c.shadowBlur = 16; }
+  if (Rage.on && Rage.isBroken(o)) Rage.drawBroken(c, o, t);
+  else o.P.draw(c, o, t, api);
   if (glow) c.restore();
 }
 
 function drawActor(c, a, t, glow) {
-  if (glow) { c.save(); c.shadowColor = 'rgba(255,214,90,0.95)'; c.shadowBlur = 14; }
-  Draw.person(c, a.look, a.x, a.y, {
+  if (glow) { c.save(); c.shadowColor = Rage.on ? 'rgba(255,60,30,0.95)' : 'rgba(255,214,90,0.95)'; c.shadowBlur = 14; }
+  // rage mód: místo hráče svalnatý ďábel, ze kterého jde pára
+  if (a.id === 'player' && Rage.on) Draw.devil(c, a.x, a.y, { scale: a.scale(), facing: a.facing, walk: a.walk, moving: a.moving, talking: a.talkT > 0 || G.mode === 'rage', time: t });
+  else Draw.person(c, a.look, a.x, a.y, {
     scale: a.scale(), facing: a.facing, walk: a.walk, moving: a.moving, talking: a.talkT > 0, time: t, seed: a.seed,
     holding: a.id === 'player' && api.has('coffee'),
+    sit: a.sit, seat: a.sit === 'back' ? 34 : 38, eat: a.eat,
+    hectic: !!a.def && !!a.def.hectic && a.sit === 'back' && !a.paused,
+    // uklízečka vytírá, když stojí na místě (při rozhovoru přestane)
+    mopping: !!a.def && !!a.def.mop && !a.moving && !a.sit && !a.paused && a.talkT <= 0 && a.room !== 'uklid',
   });
   if (glow) c.restore();
 }
@@ -1166,20 +1769,22 @@ function wrapText(c, text, maxW) {
   return lines;
 }
 
-function drawBubble(c, a, text, alpha) {
+function drawBubble(c, a, text, alpha, style) {
   const s = a.scale(), k = G.textScale; // k > 1 na malém displeji, aby text zůstal čitelný
+  const rage = style === 'rage';
   c.save();
   c.globalAlpha = alpha;
-  c.font = `600 ${Math.round(15 * k)}px "Segoe UI", system-ui, sans-serif`;
+  c.font = `${rage ? 800 : 600} ${Math.round(15 * k)}px "Segoe UI", system-ui, sans-serif`;
   const lh = 20 * k, pad = 12 * k;
   const lines = wrapText(c, text, Math.min(270 * k, VIEW_W * 0.62));
   const w = Math.max(...lines.map((l) => c.measureText(l).width)) + pad * 2, h = lines.length * lh + pad * 1.3;
   const ax = a.x, ay = a.y - 140 * s;
   let bx = U.clamp(ax - w / 2, G.cam.x + 8, G.cam.x + VIEW_W - w - 8), by = Math.max(G.cam.y + 8, ay - h - 12);
-  c.fillStyle = 'rgba(255,255,255,0.97)'; c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1.5;
+  if (rage) { bx += (Math.random() - 0.5) * 3; by += (Math.random() - 0.5) * 2; }
+  c.fillStyle = rage ? 'rgba(255,236,232,0.98)' : 'rgba(255,255,255,0.97)'; c.strokeStyle = rage ? '#c0392b' : 'rgba(0,0,0,0.25)'; c.lineWidth = rage ? 3 : 1.5;
   Draw.rr(c, bx, by, w, h, 10 * k); c.fill(); c.stroke();
   c.beginPath(); c.moveTo(ax - 8 * k, by + h - 1); c.lineTo(ax + 8 * k, by + h - 1); c.lineTo(ax, by + h + 11 * k); c.closePath(); c.fill();
-  c.fillStyle = '#1d1d1d'; c.textAlign = 'left'; c.textBaseline = 'top';
+  c.fillStyle = rage ? '#8e0000' : '#1d1d1d'; c.textAlign = 'left'; c.textBaseline = 'top';
   lines.forEach((l, i) => c.fillText(l, bx + pad, by + pad * 0.75 + i * lh));
   c.restore();
 }
@@ -1196,16 +1801,23 @@ function render() {
   const c = G.ctx, room = G.room, t = G.time;
   c.setTransform(G.pxScale, 0, 0, G.pxScale, 0, 0);
   c.clearRect(0, 0, VIEW_W, VIEW_H);
+  if (G.mode === 'nuke') {
+    Nuke.draw(c);
+    if (G.fade > 0) { c.fillStyle = `rgba(0,0,0,${G.fade})`; c.fillRect(0, 0, VIEW_W, VIEW_H); }
+    return;
+  }
   if (!room) return;
   c.save();
   c.translate(-Math.round(G.cam.x), -Math.round(G.cam.y));
+  if (G.shake > 0) c.translate((Math.random() - 0.5) * G.shake * 18, (Math.random() - 0.5) * G.shake * 10);
   if (G.cam.y > 0.5) { c.fillStyle = '#0e1116'; c.fillRect(G.cam.x, VIEW_H, VIEW_W, G.cam.y + 2); }
   drawRoom(c, room);
   const hv = G.hover;
-  for (const o of room.objects) if (o.wall) drawObj(c, o, t, hv && hv.ref === o);
+  for (const o of room.objects) if (o.wall && !isHidden(o)) drawObj(c, o, t, hv && hv.ref === o);
+  for (const o of room.objects) if (!o.wall && o.P.under && !isHidden(o)) drawObj(c, o, t, hv && hv.ref === o); // věci na podlaze
 
   const list = [];
-  for (const o of room.objects) if (!o.wall) list.push({ y: o.y, o });
+  for (const o of room.objects) if (!o.wall && !o.P.under && !isHidden(o)) list.push({ y: o.y, o });
   const actors = [G.player, ...npcsInRoom()];
   for (const a of actors) list.push({ y: a.y, a });
   list.sort((p, q) => p.y - q.y);
@@ -1234,7 +1846,7 @@ function render() {
       const near = U.dist(a.x, a.y, G.player.x, G.player.y) < 230;
       if (Settings.showNames && near && G.mode === 'play' && !(hv && hv.ref === a) && !G.bubbles.has(a.id)) drawNameTag(c, a);
     }
-    for (const b of G.bubbles.values()) if (b.actor.room === room.id) drawBubble(c, b.actor, b.text, Math.min(1, b.t * 3));
+    for (const b of G.bubbles.values()) if (b.actor.room === room.id) drawBubble(c, b.actor, b.text, Math.min(1, b.t * 3), b.style);
   }
   c.restore();
 
@@ -1253,6 +1865,14 @@ function render() {
     c.fillStyle = `rgba(8,12,40,${Math.min(room.outdoor ? 0.55 : 0.3, (h - 18) * 0.28)})`; c.fillRect(0, 0, VIEW_W, VIEW_H);
   }
   if (h < 8) { c.fillStyle = `rgba(255,170,90,${(8 - h) * 0.08})`; c.fillRect(0, 0, VIEW_W, VIEW_H); }
+  // rage mód: celá obrazovka zrudne a pulzuje
+  if (Rage.on) {
+    const p = 0.5 + Math.sin(t * 5) * 0.5;
+    c.fillStyle = `rgba(200,0,0,${0.2 + p * 0.07})`; c.fillRect(0, 0, VIEW_W, VIEW_H);
+    const rg = c.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.3, VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.95);
+    rg.addColorStop(0, 'rgba(120,0,0,0)'); rg.addColorStop(1, `rgba(110,0,0,${0.5 + p * 0.15})`);
+    c.fillStyle = rg; c.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
   const vg = c.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.45, VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.95);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)');
   c.fillStyle = vg; c.fillRect(0, 0, VIEW_W, VIEW_H);
