@@ -2597,7 +2597,8 @@ const GAME_DATA = {
       smoker: false, stinkRefuse: '*zakašle* Kouř a voda nejdou dohromady, mladý pane. Vyvětrejte se. Klidně tady u kohoutku. Kap.',
       name: 'Pan Česílko', role: 'Správce skladu vody', dialog: 'cesilko',
       look: { skin: '#cfdcb4', hair: '#3f7a3a', hairStyle: 'curly', cap: '#c0392b', shirt: '#e8e2c8', jacket: '#2e7d32', pants: '#3b4a3a', shoes: '#222', drip: true },
-      schedule: workday({ day: [{ at: 8, room: 'sklad_vody', x: 880, y: 540, face: -1 }] }),
+      // vodník ze skladu vody nikdy neodchází (ani domů)
+      schedule: [{ at: 0, room: 'sklad_vody', x: 880, y: 540, face: -1 }],
     },
     umyvac1: {
       smoker: true,
@@ -3307,6 +3308,9 @@ const GAME_DATA = {
             { text: 'Vypadáš nějak vyprahle.', if: (g) => !!g.f('q_stock') && !g.f('q_rain'), next: 'rain' },
             { text: 'Kde že je ten sklad vody?', if: (g) => g.f('q_rain') === 1, reply: 'Za kuchyňkou. Ty dveře, co byly vždycky zamčený. Barely má na starosti pan Česílko. Je to… svérázný člověk. Hodně mokrý.' },
             { text: 'Nesu plný barel.', if: (g) => g.has('barel_plny'), do: (g) => rainDone(g), next: 'rain_done' },
+            // hlavní quest 4: Dušan hráče poslal za Richardem, ať mu poradí cestu do skladu
+            { text: 'Nevíš, kde je logistika?', if: (g) => !!g.f('sklad_ask_richard') && !!g.f('q_stock'), once: true,
+              reply: '*zasměje se* Logistika? Tam mě Dušan posílá pokaždý, když něco prodám. Zadníma dveřma za recepcí do kuřárny a pak úplně vpravo k rampě. Dole kouří pan Bedna, manažer skladu. Obchodníky moc nemusí. Teda vůbec.' },
             { text: 'Jak ti chutná ta voda?', if: (g) => g.f('q_rain') === 4, once: true, reply: '*zamlaská* Má takovou… strukturu. A charakter. Odkud je? Vlastně to nechci vědět.' },
           ],
         },
@@ -3348,6 +3352,8 @@ const GAME_DATA = {
             ROOF_ASK,
             { text: 'Teče už voda?', if: (g) => g.f('q_rain') === 2 || g.f('q_rain') === 3, reply: 'Kap. … Kap. Ne.' },
             { text: 'Proč máte ty hrnky dnem vzhůru?', once: true, reply: 'To jsou… hrnky z kuchyňky. Schnou. Pod každým je… nic. Nic tam není. Nedívejte se tam.' },
+            { text: 'Myslel jsem, že ve firmě pijeme balenou vodu z hor. Že se sem dováží.', once: true,
+              reply: '*zasměje se, až mu z šosu kápne* Z hor? Ale jo, z hor. Z Kohoutovických hor, mladý pane. *poklepe na kohoutek* Tady to pramení. Stáčím ji rovnou z kohoutku a na barel dám nálepku „Horský pramen“. Nikdo si zatím nestěžoval.' },
             { text: 'Vy jste vodník?', once: true, reply: 'Správce skladu vody. „Vodník“ je hanlivé označení. Na smlouvě mám „specialista pro kapalné procesy“. *z šosu mu kápne*' },
           ],
         },
@@ -3918,7 +3924,8 @@ const GAME_DATA = {
             g.toast('Splněno: Velký obchodní případ ✔ Nový úkol: zajít do skladu na logistiku.');
           },
           choices: [
-            { text: 'Kde vůbec je sklad?', once: true, reply: 'Někde dole. Nebo vzadu. Zeptej se na recepci, já tam nikdy nebyl. Já menežuju.' },
+            { text: 'Kde vůbec je sklad?', once: true, do: (g) => g.set('sklad_ask_richard'),
+              reply: 'Někde dole. Nebo vzadu. Zeptej se na recepci, já tam nikdy nebyl. Já menežuju. Zeptej se Richarda na frontu – toho jsem tam už několikrát poslal.' },
             { text: 'A ta výplata…?', if: (g) => g.f('deal_discount') >= 30, once: true, reply: 'Ta už je ve flow. Neřeš to. Řeš sklad.' },
             { text: 'Jdu na to.', reply: 'Skvělý. Proaktivita. Běž.', end: true },
           ],

@@ -367,7 +367,7 @@ Stojí za stolem hned u vrat skladu (7:00–16:00) a pořád kouří (krávám t
 Sedí u stolu uprostřed front office a hraje pasiáns („Simulace trhu. Karty jsou zákazníci, já jsem obchodník. Zatím vedou karty.“). Na vizitkách „Senior Sales Rainmaker“, tedy obchodník s deštěm („Naposledy pršelo v roce 2019.“). Patří k matadorům (Zdeňkova parta), chodí na porady. Nekuřák. Dává vedlejší quest „Obchodník s deštěm“.
 
 ### Pan Česílko – správce skladu vody
-Vodník: zelená pleť i vlasy, červená čepice, zelený kabát, z šosu mu pořád kape a pod ním je loužička. Oficiálně „specialista pro kapalné procesy“ („Vodník je hanlivé označení.“). Hrnky na poličce jsou prý „jen hrnky z kuchyňky“.
+Vodník: zelená pleť i vlasy, červená čepice, zelený kabát, z šosu mu pořád kape a pod ním je loužička. Oficiálně „specialista pro kapalné procesy“ („Vodník je hanlivé označení.“). Hrnky na poličce jsou prý „jen hrnky z kuchyňky“. Ze skladu vody nikdy neodchází, je tam ve dne v noci. Prozradí, že „balená voda z hor“ je ve skutečnosti voda z Kohoutovických hor, tedy z kohoutku, a na barel jen nalepí „Horský pramen“.
 
 ### Umývači oken Láďa a Jarda
 V montérkách a žlutých helmách se flákají u plošiny v servisní uličce. Budova má tisíc dvě stě oken, tempo postupně snížili ze tří oken denně na jedno a než umyjí poslední, mohou začít zase prvním. Firma zjistila, že pronajímat si je nemá smysl, tak je zaměstnala na plný úvazek. Láďa kouří.
@@ -483,7 +483,7 @@ Pak vždycky: Kalous bere, je to skoro tisíc licencí PREMIUM a takové množst
 
 ### Hlavní quest 4: Skladník (začátek)
 
-Vrata rampy v kuřárně jsou do té doby stažená a zamčená na visací zámek („SKLAD – NEPOVOLANÝM VSTUP ZAKÁZÁN. Krávy nekrmit.“). Otevřou se, jakmile Dušan pošle hráče do skladu. Dušan sám neví, kde sklad je („Zeptej se na recepci, já tam nikdy nebyl.“). Dana poradí: zadními dveřmi do kuřárny a úplně vpravo k rampě.
+Vrata rampy v kuřárně jsou do té doby stažená a zamčená na visací zámek („SKLAD – NEPOVOLANÝM VSTUP ZAKÁZÁN. Krávy nekrmit.“). Otevřou se, jakmile Dušan pošle hráče do skladu. Dušan sám neví, kde sklad je („Zeptej se na recepci, já tam nikdy nebyl. Já menežuju. Zeptej se Richarda na frontu – toho jsem tam už několikrát poslal.“). Od té chvíle má Richard Rejčo volbu „Nevíš, kde je logistika?“: „*zasměje se* Logistika? Tam mě Dušan posílá pokaždý, když něco prodám. Zadníma dveřma za recepcí do kuřárny a pak úplně vpravo k rampě. Dole kouří pan Bedna, manažer skladu. Obchodníky moc nemusí. Teda vůbec.“ Dana poradí: zadními dveřmi do kuřárny a úplně vpravo k rampě.
 
 Hned u vrat stojí za stolem **Emil Bedna**, manažer skladu, a kouří. Hráč mu vyřídí, že ho posílá Dušan zjistit, jestli můžou expedovat 1 000 licencí PREMIUM. Emil nadává na „debilní obchodníky z front office“, kteří domluví kšeft na zboží, které není na skladě, a zeptá se, odkud hráč je:
 - **„Já nejsem z front office. Taky mě ti obchodníci serou.“** Zalže a zanadávají si spolu: vztek +3, vztah s Emilem +1.
