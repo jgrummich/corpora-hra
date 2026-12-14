@@ -115,6 +115,37 @@ const Draw = (() => {
   //  wall: true = visí na zdi (neblokuje, kreslí se za vším).
   // =====================================================================
   const WOOD = '#b98d5f';
+  /** Kdy naposledy do regálu (id) narazila robotická kráva – regál se pak chvíli třese. */
+  const BUMPS = {};
+  /** Barel na vodu (19 l, stojí hrdlem nahoru); fill = 0–1 kolik vody v něm je. */
+  function waterJug(c, x, y, fill) {
+    c.fillStyle = 'rgba(170,210,240,.4)'; rr(c, x - 17, y - 52, 34, 52, 9); c.fill();
+    if (fill > 0) { c.save(); rr(c, x - 17, y - 52, 34, 52, 9); c.clip(); box(c, x - 17, y - 52 * fill, 34, 52 * fill, 'rgba(60,140,220,.7)'); c.restore(); }
+    c.strokeStyle = 'rgba(80,130,170,.6)'; c.lineWidth = 1.5; rr(c, x - 17, y - 52, 34, 52, 9); c.stroke();
+    box(c, x - 17, y - 34, 34, 2, 'rgba(255,255,255,.35)');
+    box(c, x - 6, y - 62, 12, 11, 'rgba(170,210,240,.6)', 2); box(c, x - 7, y - 66, 14, 5, '#2e86de', 2);
+  }
+  /** Porouchaná kráva (mode 'rogue'): běhá sem a tam mezi x1 a x2, na koncích dupe a vrhá se po vyděšených kravách. */
+  function rogueCow(o, t) {
+    const run = o.run || 3.2, stop = o.stop || 1.8, P = 2 * (run + stop), T = t + (o.phase || 0), u = ((T % P) + P) % P;
+    const ease = (k) => k * k * (3 - 2 * k);
+    let x, dir, state = 'walk', k = 0;
+    if (u < stop) { x = o.x1; dir = -1; state = 'rage'; k = u / stop; }
+    else if (u < stop + run) { x = o.x1 + (o.x2 - o.x1) * ease((u - stop) / run); dir = 1; }
+    else if (u < 2 * stop + run) { x = o.x2; dir = 1; state = 'rage'; k = (u - stop - run) / stop; }
+    else { x = o.x2 + (o.x1 - o.x2) * ease((u - 2 * stop - run) / run); dir = -1; }
+    if (state === 'rage') x += dir * Math.sin(k * Math.PI) * 44; // výpad proti vyděšené krávě
+    return { x, y: o.y, dir, state, tip: 0, carry: false, fast: state === 'walk',
+      jolt: state === 'rage' ? Math.sin(t * 38) * 0.05 : 0, led: Math.floor(t * 8) % 2 ? '#ff2d2d' : '#5a1a14' };
+  }
+  /** Vyděšená kráva (mode 'scared'): krčí se u x1 a couvá, když se porouchaná kráva (o.rogue) přiblíží. */
+  function scaredCow(o, t) {
+    const r = rogueCow(o.rogue, t), away = Math.sign(o.x1 - r.x) || 1;
+    const threat = Math.max(0, 1 - Math.abs(r.x - o.x1) / (o.fear || 340));
+    const x = o.x1 + away * 80 * threat;
+    return { x, y: o.y, dir: r.x > x ? 1 : -1, state: threat > 0.3 ? 'flee' : 'cower', tip: 0, carry: false,
+      jolt: Math.sin(t * 31 + o.x1) * (0.015 + 0.05 * threat), led: threat > 0.3 ? '#f39c12' : '#3ddc84' };
+  }
   const PROPS = {
     desk: {
       w: 170, h: 112, d: 40,
@@ -129,13 +160,21 @@ const Draw = (() => {
         const n = o.monitors ?? 1, mode = U.val(o.screen, g) || 'work';
         if (o.crt) {
           // starý CRT monitor s velkou "zadnicí"
-          box(c, x - 34, sy - 8, 68, 8, '#cfc6a8', 2);
-          box(c, x - 30, sy - 58, 60, 50, '#ddd3b3', 5);
-          box(c, x - 40, sy - 66, 80, 60, '#e8dfc0', 6);
-          screen(c, x - 32, sy - 60, 64, 46, mode, t);
-          box(c, x + 26, sy - 14, 6, 4, '#3ddc84', 1);
+          const mx = x + (o.monOffset || 0);
+          box(c, mx - 34, sy - 8, 68, 8, '#cfc6a8', 2);
+          box(c, mx - 30, sy - 58, 60, 50, '#ddd3b3', 5);
+          box(c, mx - 40, sy - 66, 80, 60, '#e8dfc0', 6);
+          screen(c, mx - 32, sy - 60, 64, 46, mode, t);
+          box(c, mx + 26, sy - 14, 6, 4, '#3ddc84', 1);
         } else for (let i = 0; i < n; i++) monitor(c, x + (i - (n - 1) / 2) * 76 + (o.monOffset || 0), sy, Array.isArray(mode) ? mode[i] : mode, t + i);
         if (n) box(c, x - 22 + (o.monOffset || 0), sy + 3, 44, 7, '#dcdcdc', 2);
+        // nalepený lísteček na rohu monitoru
+        if (U.val(o.postit, g)) {
+          c.save(); c.translate(x + 26, sy - 46); c.rotate(0.14);
+          box(c, -11, -10, 22, 20, '#ffe14d', 1);
+          line(c, -7, -4, 7, -4, '#5d4a00', 1); line(c, -7, 0, 6, 0, '#5d4a00', 1); line(c, -7, 4, 3, 4, '#5d4a00', 1);
+          c.restore();
+        }
         if (U.val(o.mug, g)) mug(c, L + w - 22, sy + 8, typeof o.mug === 'string' ? o.mug : '#f2f2f2');
         if (o.papers) { box(c, L + 12, sy - 2, 26, 9, '#fafafa', 1); box(c, L + 15, sy - 5, 26, 9, '#eeeeee', 1); }
         if (o.lamp) { line(c, L + 30, sy, L + 38, sy - 34, '#444', 3); line(c, L + 38, sy - 34, L + 52, sy - 30, '#444', 3); ell(c, L + 54, sy - 28, 9, 5, '#f2c14e'); }
@@ -225,13 +264,14 @@ const Draw = (() => {
     },
     cooler: {
       w: 48, h: 134, d: 24,
-      draw(c, o) {
+      draw(c, o, t, g) {
         const { x, y } = o;
         shadow(c, x, y, 44);
         box(c, x - 20, y - 86, 40, 86, '#e9ecef', 4);
         box(c, x - 12, y - 66, 24, 10, '#c7ccd2', 2);
         circ(c, x - 5, y - 61, 2.5, '#2e86de'); circ(c, x + 5, y - 61, 2.5, '#e74c3c');
-        c.fillStyle = 'rgba(120,190,255,0.75)'; rr(c, x - 16, y - 132, 32, 46, 10); c.fill();
+        const empty = U.val(o.empty, g); // došel barel
+        c.fillStyle = empty ? 'rgba(215,232,245,0.45)' : 'rgba(120,190,255,0.75)'; rr(c, x - 16, y - 132, 32, 46, 10); c.fill();
         box(c, x - 16, y - 112, 32, 3, 'rgba(255,255,255,.5)');
       },
     },
@@ -506,16 +546,47 @@ const Draw = (() => {
       draw(c, o, t, g) {
         const { x, y } = o, w = o.w, h = o.h, L = x - w / 2;
         box(c, L - 8, y - h - 8, w + 16, h + 8, '#6b6f76', 3);
-        const locked = U.val(o.locked, g);
-        box(c, L, y - h, w, h, o.color || '#8a6a4b', 2);
-        box(c, L + 12, y - h + 14, w - 24, h * 0.38, shade(o.color || '#8a6a4b', 0.08), 3);
-        box(c, L + 12, y - h * 0.52, w - 24, h * 0.42, shade(o.color || '#8a6a4b', 0.08), 3);
-        circ(c, x + w / 2 - 16, y - h * 0.5, 5, '#d4af37');
+        const locked = U.val(o.locked, g), open = U.val(o.open, g);
+        if (open) {
+          // dokořán: tmavý průchod a křídlo otočené ke zdi (v perspektivě úzké)
+          box(c, L, y - h, w, h, '#15181d', 2);
+          box(c, L + 6, y - 26, w - 12, 26, 'rgba(70,70,80,.5)');
+          c.fillStyle = o.color || '#8a6a4b';
+          c.beginPath(); c.moveTo(L, y - h); c.lineTo(L - 30, y - h + 16); c.lineTo(L - 30, y + 10); c.lineTo(L, y); c.closePath(); c.fill();
+          c.fillStyle = 'rgba(0,0,0,.25)';
+          c.beginPath(); c.moveTo(L, y - h); c.lineTo(L - 30, y - h + 16); c.lineTo(L - 30, y + 10); c.lineTo(L, y); c.closePath(); c.fill();
+          circ(c, L - 22, y - h * 0.5 + 8, 4, '#d4af37');
+        } else {
+          box(c, L, y - h, w, h, o.color || '#8a6a4b', 2);
+          box(c, L + 12, y - h + 14, w - 24, h * 0.38, shade(o.color || '#8a6a4b', 0.08), 3);
+          box(c, L + 12, y - h * 0.52, w - 24, h * 0.42, shade(o.color || '#8a6a4b', 0.08), 3);
+          circ(c, x + w / 2 - 16, y - h * 0.5, 5, '#d4af37');
+        }
+        if (U.val(o.smoke, g)) {
+          // dým se valí z horní části průchodu a stoupá po zdi
+          for (let i = 0; i < 12; i++) {
+            const k = (t * 0.3 + i / 12) % 1;
+            ell(c, x + Math.sin(k * 6 + i) * 26 + (k - 0.5) * 30, y - h * 0.75 - k * 200, 18 + k * 42, 12 + k * 26, `rgba(${110 - k * 40 | 0},${110 - k * 40 | 0},${118 - k * 40 | 0},${0.8 * (1 - k)})`);
+          }
+          for (let i = 0; i < 4; i++) {
+            const k = (t * 0.5 + i / 4) % 1;
+            ell(c, x + (i - 1.5) * 22, y - h * 0.4 - k * 60, 16 + k * 10, 10, `rgba(160,160,168,${0.5 * (1 - k)})`);
+          }
+        }
         if (o.sign) {
           box(c, x - 64, y - h - 40, 128, 26, locked ? '#7f8c8d' : '#2c3e50', 4);
           text(c, o.sign, x, y - h - 27, 12, '#fff', 'center', 700);
         }
         if (o.glass) box(c, L + 18, y - h + 22, w - 36, 50, 'rgba(180,215,240,.8)', 3);
+        const note = !open && U.val(o.note, g);
+        if (note) { // papírek přilepený izolepou
+          const lines = String(note).split('|');
+          c.save(); c.translate(x - 4, y - h * 0.66); c.rotate(-0.07);
+          box(c, -30, -6, 60, 12 + lines.length * 10, '#fbf8ee', 1);
+          box(c, -8, -9, 16, 6, 'rgba(230,230,200,.8)');
+          lines.forEach((ln, i) => text(c, ln, 0, 6 + i * 10, 7.5, '#2c3e50', 'center', 700));
+          c.restore();
+        }
         // rohožka
         box(c, x - 46, y + 4, 92, 14, 'rgba(60,50,40,0.35)', 4);
       },
@@ -785,10 +856,11 @@ const Draw = (() => {
         shadow(c, x, y, w);
         box(c, L + 6, y - 94, w - 12, 86, o.color || '#2e7d32', 4);
         box(c, L, y - 110, w, 18, shade(o.color || '#2e7d32', -0.25), 4);
-        for (let i = 0; i < 4; i++) box(c, L + 22 + i * 32, y - 84, 6, 66, 'rgba(0,0,0,.12)');
+        const ribs = Math.max(2, Math.round((w - 32) / 32));
+        for (let i = 0; i < ribs; i++) box(c, L + 22 + i * ((w - 50) / (ribs - 1)), y - 84, 6, 66, 'rgba(0,0,0,.12)');
         circ(c, L + 22, y - 4, 7, '#222'); circ(c, x + w / 2 - 22, y - 4, 7, '#222');
         box(c, x - 30, y - 70, 60, 22, '#f5f5f5', 3);
-        text(c, o.label || 'PAPÍR', x, y - 59, 12, '#1f5fbf', 'center', 800);
+        text(c, o.label || 'PAPÍR', x, y - 59, 12, o.labelColor || '#1f5fbf', 'center', 800);
       },
     },
     vending: {
@@ -1047,6 +1119,557 @@ const Draw = (() => {
         line(c, x, y - 30, x + 6, y - 40, '#c0392b', 2);
         circ(c, x + 6, y - 41, 2.5, '#e74c3c');
         text(c, 'MINA', x, y - 22, 6, '#222', 'center', 800);
+      },
+    },
+    // ---------- WC ----------
+    // umyvadlo na zdi se zrcadlem (y = spodní hrana zdi)
+    washbasin: {
+      wall: true, w: 120, h: 215,
+      draw(c, o, t) {
+        const { x, y } = o, mT = y - 215, mW = 92, mH = 82;
+        box(c, x - mW / 2 - 5, mT - 5, mW + 10, mH + 10, '#9aa5ad', 4);
+        const mg = c.createLinearGradient(x - mW / 2, mT, x + mW / 2, mT + mH);
+        mg.addColorStop(0, '#e3edf2'); mg.addColorStop(0.5, '#b7c9d4'); mg.addColorStop(1, '#e8f0f4');
+        box(c, x - mW / 2, mT, mW, mH, mg, 3);
+        line(c, x - 32, mT + 12, x - 14, mT + 32, 'rgba(255,255,255,.75)', 3);
+        line(c, x - 20, mT + 10, x - 4, mT + 28, 'rgba(255,255,255,.5)', 2);
+        if (o.note) { c.save(); c.translate(x + 30, mT + 14); c.rotate(0.12); box(c, -10, -8, 20, 16, '#ffe14d', 1); c.restore(); }
+        // sifon
+        box(c, x - 5, y - 64, 10, 52, '#b8c0c6', 3);
+        ell(c, x, y - 14, 9, 5, '#b8c0c6');
+        // keramika
+        c.fillStyle = '#fbfbfb'; c.beginPath();
+        c.moveTo(x - 48, y - 96); c.lineTo(x + 48, y - 96);
+        c.quadraticCurveTo(x + 44, y - 62, x, y - 60); c.quadraticCurveTo(x - 44, y - 62, x - 48, y - 96);
+        c.fill(); c.strokeStyle = '#cfd6db'; c.lineWidth = 2; c.stroke();
+        box(c, x - 52, y - 102, 104, 9, '#f2f4f5', 4);
+        ell(c, x, y - 93, 34, 4, '#d5dee4');
+        // baterie a kapka
+        box(c, x - 4, y - 124, 8, 24, '#aab3bc', 2); box(c, x - 4, y - 124, 20, 6, '#aab3bc', 2);
+        circ(c, x - 12, y - 116, 4, '#5dade2');
+        if (o.drip) { const k = (t * 0.9 + x * 0.013) % 1; circ(c, x + 13, y - 116 + k * 20, 1.8, `rgba(120,180,230,${1 - k * 0.6})`); }
+        // mýdlo (soap: 'empty' = prázdný dávkovač)
+        const soap = o.soapColor || '#f8c3d4';
+        if (o.soap === 'empty') { c.strokeStyle = '#b0bcc4'; c.lineWidth = 1.5; c.strokeRect(x + 28, y - 120, 14, 18); box(c, x + 31, y - 126, 8, 6, '#999', 1); }
+        else { box(c, x + 28, y - 120, 14, 18, soap, 3); box(c, x + 31, y - 126, 8, 6, '#999', 1); }
+      },
+    },
+    // pisoár na zdi; fly = muška na terčíku, divider = přepážka vpravo, outOfOrder = cedulka
+    urinal: {
+      wall: true, w: 66, h: 175,
+      draw(c, o) {
+        const { x, y } = o;
+        box(c, x - 3, y - 172, 6, 62, '#b8c0c6', 2); circ(c, x, y - 112, 6, '#aab3bc');
+        c.fillStyle = '#fbfbfb'; c.beginPath();
+        c.moveTo(x - 24, y - 108); c.lineTo(x + 24, y - 108);
+        c.quadraticCurveTo(x + 32, y - 60, x + 17, y - 28); c.lineTo(x - 17, y - 28);
+        c.quadraticCurveTo(x - 32, y - 60, x - 24, y - 108);
+        c.fill(); c.strokeStyle = '#cfd6db'; c.lineWidth = 2; c.stroke();
+        ell(c, x, y - 60, 13, 22, '#e3e9ed');
+        if (o.fly) { ell(c, x, y - 54, 2.6, 1.8, '#222'); line(c, x - 2, y - 55, x - 6, y - 58, '#555', 1); line(c, x + 2, y - 55, x + 6, y - 58, '#555', 1); }
+        if (o.outOfOrder) {
+          box(c, x - 26, y - 98, 52, 20, '#f2c14e', 2); text(c, 'MIMO PROVOZ', x, y - 88, 7, '#222', 'center', 800);
+          line(c, x - 20, y - 76, x + 20, y - 40, 'rgba(192,57,43,.6)', 3); line(c, x + 20, y - 76, x - 20, y - 40, 'rgba(192,57,43,.6)', 3);
+        }
+        if (o.divider) { box(c, x + 44, y - 150, 7, 128, '#90a4ae', 2); box(c, x + 44, y - 150, 7, 4, '#78909c', 1); }
+      },
+    },
+    // zásobník na papírové utěrky (y = spodní hrana přístroje)
+    towels: {
+      wall: true, w: 70, h: 80,
+      draw(c, o, t) {
+        const { x, y } = o;
+        box(c, x - 33, y - 78, 66, 78, '#eceff1', 7);
+        box(c, x - 33, y - 78, 66, 10, '#cfd8dc', 5);
+        box(c, x - 22, y - 60, 44, 22, 'rgba(0,0,0,.07)', 4);
+        box(c, x - 18, y - 52, 36, 8, '#ffffff', 2);
+        text(c, o.label || 'TAHEJ', x, y - 25, 8, '#78909c', 'center', 800);
+        box(c, x - 26, y - 9, 52, 6, '#b0bec5', 3);
+        const sway = Math.sin(t * 1.6 + x) * 1.2;
+        c.fillStyle = '#fafafa'; c.beginPath();
+        c.moveTo(x - 16, y - 5); c.lineTo(x + 16, y - 5); c.lineTo(x + 14 + sway, y + 20); c.lineTo(x - 15 + sway, y + 22); c.closePath(); c.fill();
+        c.strokeStyle = '#d5dbdf'; c.lineWidth = 1; c.stroke();
+      },
+    },
+
+    // ---------- MARKETING ----------
+    // neonový nápis na zdi
+    neon: {
+      wall: true, w: 280, h: 56,
+      draw(c, o, t) {
+        const { x, y } = o, col = o.color || '#ff4fd8', size = o.size || 26;
+        const off = o.flicker && Math.floor(t * 9) % 41 === 0;
+        box(c, x - o.w / 2, y - o.h, o.w, o.h, 'rgba(30,20,40,.07)', 8);
+        line(c, x - o.w / 2 + 20, y - o.h - 18, x - o.w / 2 + 30, y - o.h, '#888', 1);
+        line(c, x + o.w / 2 - 20, y - o.h - 18, x + o.w / 2 - 30, y - o.h, '#888', 1);
+        c.save();
+        if (!off) { c.shadowColor = col; c.shadowBlur = 20; }
+        text(c, o.text || 'NEON', x, y - o.h / 2, size, off ? shade(col, -0.55) : col, 'center', 800);
+        c.restore();
+      },
+    },
+    // ring light se stativem a mobilem uprostřed
+    ringlight: {
+      w: 80, h: 210, d: 16,
+      draw(c, o) {
+        const { x, y } = o;
+        shadow(c, x, y, 70);
+        line(c, x, y - 120, x - 30, y, '#2b2b2b', 3); line(c, x, y - 120, x + 30, y, '#2b2b2b', 3); line(c, x, y - 120, x + 4, y - 4, '#2b2b2b', 3);
+        line(c, x, y - 120, x, y - 156, '#2b2b2b', 4);
+        c.save(); c.shadowColor = 'rgba(255,250,230,.95)'; c.shadowBlur = 22;
+        c.strokeStyle = '#fffbea'; c.lineWidth = 7; c.beginPath(); c.arc(x, y - 182, 26, 0, Math.PI * 2); c.stroke();
+        c.restore();
+        box(c, x - 7, y - 194, 14, 24, '#1d1d1f', 3); box(c, x - 5, y - 191, 10, 17, '#6c5ce7', 2);
+        circ(c, x + 20, y - 202, 2.5, '#e74c3c'); // REC
+      },
+    },
+    // sedací vak
+    beanbag: {
+      w: 100, h: 66, d: 26,
+      draw(c, o) {
+        const { x, y } = o, col = o.color || '#e17055';
+        shadow(c, x, y, 100);
+        c.fillStyle = col; c.beginPath();
+        c.moveTo(x - 48, y - 4); c.quadraticCurveTo(x - 58, y - 46, x - 20, y - 60);
+        c.quadraticCurveTo(x + 8, y - 68, x + 30, y - 52); c.quadraticCurveTo(x + 58, y - 34, x + 48, y - 4); c.closePath(); c.fill();
+        ell(c, x - 2, y - 38, 26, 9, shade(col, -0.18));
+        c.strokeStyle = shade(col, -0.28); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - 22, y - 58); c.quadraticCurveTo(x - 10, y - 30, x - 28, y - 6); c.stroke();
+      },
+    },
+    // psí pelíšek (bowl = miska vedle)
+    dogbed: {
+      under: true, w: 100, h: 34, d: 0,
+      draw(c, o) {
+        const { x, y } = o, col = o.color || '#8e6c8a';
+        ell(c, x, y - 10, 48, 15, shade(col, -0.25)); ell(c, x, y - 12, 44, 12, col); ell(c, x, y - 11, 32, 7, shade(col, 0.25));
+        if (o.bowl) { ell(c, x + 66, y - 4, 15, 6, '#c0392b'); ell(c, x + 66, y - 6, 11, 3.5, '#85c1e9'); }
+        // okousaná kost
+        box(c, x - 12, y - 16, 24, 5, '#f5efe0', 2); circ(c, x - 12, y - 16, 3.5, '#f5efe0'); circ(c, x - 12, y - 12, 3.5, '#f5efe0'); circ(c, x + 12, y - 16, 3.5, '#f5efe0'); circ(c, x + 12, y - 12, 3.5, '#f5efe0');
+      },
+    },
+    // psí hovínko na podlaze (flies = počet much, stink: false = bez výparů)
+    poop: {
+      under: true, w: 40, h: 34, d: 0,
+      draw(c, o, t) {
+        const { x, y } = o;
+        ell(c, x, y - 2, 15, 4, 'rgba(0,0,0,.18)');
+        ell(c, x, y - 6, 13, 6, '#6b4423'); ell(c, x, y - 11, 10, 5, '#7a4e2a'); ell(c, x + 1, y - 15, 6.5, 4, '#86582f');
+        c.fillStyle = '#86582f'; c.beginPath(); c.moveTo(x - 2, y - 18); c.quadraticCurveTo(x + 4, y - 25, x + 5, y - 17); c.fill();
+        for (let i = 0; i < (o.flies ?? 2); i++) { const a = t * (3 + i) + i * 2.1; circ(c, x + Math.cos(a) * 14, y - 28 + Math.sin(a * 1.3) * 6, 1.6, '#222'); }
+        if (o.stink !== false) for (let i = 0; i < 2; i++) {
+          const k = (t * 0.45 + i / 2) % 1, bx = x - 6 + i * 12;
+          c.strokeStyle = `rgba(130,150,60,${0.55 * (1 - k)})`; c.lineWidth = 1.5; c.beginPath();
+          c.moveTo(bx, y - 20 - k * 30); c.quadraticCurveTo(bx + 5, y - 26 - k * 30, bx, y - 32 - k * 30); c.quadraticCurveTo(bx - 5, y - 38 - k * 30, bx, y - 44 - k * 30); c.stroke();
+        }
+      },
+    },
+    // pes: buď pobíhá po trase (route), nebo sedí (still + sit). Poloha se počítá v pos() a kreslí se z o.pose.
+    dog: {
+      w: 84, h: 64, d: 0,
+      pos(o, t) {
+        if (o.still) return { x: o.x, y: o.y, dir: o.face || 1, run: 0 };
+        const r = o.route, a = t * (o.speed || 0.4) + (o.phase || 0);
+        return {
+          x: (r.x1 + r.x2) / 2 + ((r.x2 - r.x1) / 2) * Math.sin(a),
+          y: (r.y1 + r.y2) / 2 + ((r.y2 - r.y1) / 2) * Math.sin(a * 1.7 + (o.phase || 0)),
+          dir: Math.cos(a) >= 0 ? 1 : -1, run: Math.abs(Math.cos(a)),
+        };
+      },
+      draw(c, o, t) {
+        const p = o.pose || { x: o.x, y: o.y, dir: 1, run: 0 }, k = o.size || 1;
+        const coat = o.coat || '#d98e3a', belly = o.belly || '#fff3e0', dark = shade(coat, -0.28), legH = o.legs || 14;
+        shadow(c, p.x, p.y, 58 * k);
+        c.save(); c.translate(p.x, p.y); c.scale(p.dir * k, k);
+        const wag = Math.sin(t * (p.run > 0.2 ? 14 : 7)) * 0.5;
+        let hx, hy;
+        if (o.sit) {
+          ell(c, -14, -9, 15, 10, coat); ell(c, -4, -2, 9, 3, dark);
+          c.save(); c.translate(-26, -6); c.rotate(0.15 + wag * 0.4); box(c, -16, -3, 18, 6, coat, 3); c.restore();
+          c.save(); c.translate(-2, -26); c.rotate(-0.7); ell(c, 0, 0, 24, 12, coat); ell(c, 3, 6, 16, 5, belly); c.restore();
+          line(c, 10, -26, 10, -2, dark, 5); line(c, 17, -26, 17, -2, coat, 5);
+          hx = 18; hy = -52 + Math.sin(t * 0.9) * 1.2;
+        } else {
+          const by = -legH - 12, ph = t * 15, amp = 7 * p.run;
+          for (const [lx, off, back] of [[-19, 0, 1], [12, Math.PI, 1], [-11, Math.PI, 0], [20, 0, 0]]) {
+            const sw = Math.sin(ph + off) * amp;
+            line(c, lx, by + 6, lx + sw, -2, back ? shade(dark, -0.15) : dark, 5);
+          }
+          c.save(); c.translate(-26, by - 4); c.rotate(-0.9 + wag); box(c, -2, -16, 5, 16, coat, 3); c.restore();
+          ell(c, 0, by, 27, 12, coat); ell(c, 2, by + 5, 19, 5, belly);
+          hx = 27; hy = by - 13 + Math.sin(ph * 2) * 1.5 * p.run;
+        }
+        ell(c, hx, hy, 13, 11, coat);
+        if (o.ears === 'up') {
+          c.fillStyle = coat; c.beginPath(); c.moveTo(hx - 10, hy - 5); c.lineTo(hx - 6, hy - 22); c.lineTo(hx, hy - 8); c.fill();
+          c.fillStyle = dark; c.beginPath(); c.moveTo(hx - 1, hy - 8); c.lineTo(hx + 3, hy - 23); c.lineTo(hx + 8, hy - 7); c.fill();
+        }
+        ell(c, hx + 11, hy + 4, 8, 6, o.muzzle || belly);
+        circ(c, hx + 18, hy + 2, 3, '#1b1b1b');
+        circ(c, hx + 3, hy - 3, 2.5, '#1b1b1b'); circ(c, hx + 4, hy - 4, 0.9, '#fff');
+        if (o.ears !== 'up') ell(c, hx - 6, hy + 3, 5, 10, dark);
+        if (p.run > 0.2 || o.still) box(c, hx + 11, hy + 8, 5, 7, '#e8697a', 3);
+        line(c, hx - 9, hy + 5, hx - 5, hy + 11, o.collar || '#c0392b', 3);
+        c.restore();
+      },
+    },
+
+    // ---------- SKLAD ----------
+    // skladový regál s krabicemi (label = nápis na krabicích, sign = cedulka nahoře); třese se po nárazu krávy
+    rack: {
+      w: 260, h: 300, d: 40,
+      draw(c, o, t) {
+        const { x, y } = o, w = o.w, L = x - w / 2, bt = BUMPS[o.id];
+        const sh = bt != null && t - bt >= 0 && t - bt < 0.8 ? Math.sin((t - bt) * 42) * 4 * (1 - (t - bt) / 0.8) : 0;
+        shadow(c, x, y, w);
+        c.save(); c.translate(sh, 0);
+        const lh = 64, levels = 4;
+        for (const ux of [L + 2, L + w - 10]) box(c, ux, y - 272, 8, 272, '#2f6db5', 2);
+        for (let i = 0; i <= levels; i++) box(c, L, y - 10 - i * lh, w, 7, '#e67e22', 2);
+        for (let i = 0; i < levels; i++) {
+          const by = y - 10 - i * lh;
+          let bx = L + 14;
+          for (let n = 0; n < 8; n++) {
+            const s = ((o.seed || 1) * 131 + i * 37 + n * 53) % 97, bw = 34 + (s % 22), bh = 22 + ((s * 7) % 30);
+            if (bx + bw > L + w - 14) break;
+            if (s % 7 !== 0) {
+              box(c, bx, by - bh, bw, bh, ['#c49a6c', '#b08850', '#d2b48c'][s % 3], 2);
+              line(c, bx + bw / 2, by - bh, bx + bw / 2, by, 'rgba(0,0,0,.15)', 2);
+              if (o.label && s % 3 === 0 && bw > 40) { box(c, bx + 4, by - bh + 4, bw - 8, 9, '#f5f5f5', 1); text(c, o.label, bx + bw / 2, by - bh + 8.5, 6, '#333', 'center', 800); }
+            }
+            bx += bw + 6;
+          }
+        }
+        if (o.sign) { box(c, x - 26, y - 298, 52, 22, '#2c3e50', 3); text(c, o.sign, x, y - 287, 11, '#fff', 'center', 800); }
+        c.restore();
+      },
+    },
+    // robotická „kráva“: nosí balíky mezi x1 a x2, přešlapuje, občas narazí do regálu (rack) nebo upadne (falls)
+    robocow: {
+      w: 130, h: 116, d: 0,
+      pos(o, t) {
+        if (o.mode === 'rogue') return rogueCow(o, t);
+        if (o.mode === 'scared') return scaredCow(o, t);
+        const P = o.period || 24, T = t + (o.phase || 0), n = Math.floor(T / P), u = T - n * P;
+        const x1 = o.x1, x2 = o.x2, v = (x2 - x1) / 8;
+        const bump = o.rack && n % 3 === 0, fall = o.falls && n % 3 === 1;
+        let x = x1, dir = 1, state = 'walk', tip = 0, carry = false, jolt = 0;
+        if (u < 8) {
+          carry = true; x = x1 + v * u;
+          if (bump && u > 7.2) x = x1 + v * 7.2 + (u - 7.2) * v * 1.25; // rozjede se a vrazí do regálu
+        } else if (u < 11) {
+          x = x2; state = 'idle';
+          if (bump && u - 8 < 1.5) {
+            const k = u - 8;
+            state = 'bump'; x = x2 + 0.2 * v * Math.max(0, 1 - k / 0.25);
+            jolt = Math.sin(k * 30) * 0.12 * (1 - k / 1.5);
+            BUMPS[o.rack] = t - k;
+          }
+        } else if (u < 19 || fall) {
+          dir = -1;
+          if (!fall || u < 13) x = x2 - v * (u - 11);
+          else if (u < 18.4) {
+            const k = u - 13;
+            x = x2 - 2 * v;
+            state = k < 0.6 ? 'tipping' : k < 4.6 ? 'fallen' : 'rising';
+            tip = k < 0.6 ? k / 0.6 : k < 4.6 ? 1 : 1 - (k - 4.6) / 0.8;
+          } else { x = x2 - 2 * v - (u - 18.4) * (6 * v / 5.6); carry = u > 23.6; }
+        } else { x = x1; state = 'idle'; carry = u > 21; }
+        return { x, y: o.y, dir, state, tip, carry, jolt };
+      },
+      draw(c, o, t) {
+        const p = o.pose || { x: o.x, y: o.y, dir: 1, state: 'idle', tip: 0 };
+        const { x, y, dir } = p, side = o.fallSide || 1;
+        shadow(c, x, y, 112);
+        c.save(); c.translate(x, y);
+        if (p.tip) { c.translate(0, 22 * p.tip - 54); c.rotate(p.tip * Math.PI * side); c.translate(0, 54); }
+        if (p.jolt) c.rotate(p.jolt);
+        c.scale(dir, 1);
+        const moving = p.state === 'walk' || p.state === 'flee', flail = p.state === 'fallen';
+        const hipY = -54 + (moving ? Math.sin(t * 14) * 1.5 : 0);
+        for (const [hx, off, back] of [[-30, 0, 1], [24, Math.PI, 1], [-38, Math.PI, 0], [30, 0, 0]]) {
+          const ph = t * (moving ? (p.fast ? 13 : 7) : p.state === 'rage' ? 11 : 5) + off;
+          let fx = hx, lift = 0;
+          if (moving) { fx = hx + Math.sin(ph) * 12; lift = Math.max(0, Math.cos(ph)) * 7; }
+          else if (!flail) lift = Math.max(0, Math.sin(ph * 1.3)) * (p.state === 'rage' ? 11 : 5); // přešlapování (porouchaná dupe)
+          if (flail) { fx = hx + Math.sin(t * 13 + off * 1.7) * 16; lift = 10 + Math.cos(t * 11 + off) * 8; }
+          const fy = -lift, kx = (hx + fx) / 2 + (hx > 0 ? 8 : -8), ky = (hipY + fy) / 2 - 2;
+          const col = back ? '#454a51' : '#5d6168';
+          line(c, hx, hipY, kx, ky, col, 6); line(c, kx, ky, fx, fy - 3, col, 5);
+          circ(c, kx, ky, 3.5, '#33363b'); ell(c, fx, fy - 2, 6, 3, '#222');
+        }
+        box(c, -48, hipY - 32, 96, 36, '#f4f4f4', 12);
+        ell(c, -24, hipY - 21, 11, 7, '#2b2b2b'); ell(c, 14, hipY - 10, 13, 6, '#2b2b2b'); ell(c, 33, hipY - 25, 6, 4, '#2b2b2b'); ell(c, -40, hipY - 7, 5, 4, '#2b2b2b');
+        box(c, -48, hipY - 4, 96, 6, '#f2c14e', 2);
+        box(c, 42, hipY - 40, 26, 22, '#3d4045', 6);
+        line(c, 47, hipY - 40, 42, hipY - 50, '#3d4045', 3); line(c, 60, hipY - 40, 64, hipY - 50, '#3d4045', 3);
+        const led = p.led || (flail || p.state === 'tipping' ? (Math.floor(t * 6) % 2 ? '#e74c3c' : '#5a1a14') : p.state === 'bump' ? '#f39c12' : '#3ddc84');
+        circ(c, 60, hipY - 30, 3.5, led);
+        if (p.carry) { box(c, -28, hipY - 58, 52, 26, '#b08850', 3); box(c, -28, hipY - 49, 52, 5, '#d9d2b4'); }
+        c.save(); c.scale(dir, 1); text(c, o.label || 'KRÁVA', 0, hipY - 1, 6, '#5d4a00', 'center', 800); c.restore();
+        c.restore();
+        if (p.state === 'bump') for (let i = 0; i < 4; i++) {
+          const a = t * 6 + i * Math.PI / 2;
+          text(c, '✦', x + dir * 56 + Math.cos(a) * 18, y - 104 + Math.sin(a) * 6, 12, '#f2c14e', 'center', 800);
+        }
+        if (p.state === 'rage') for (let i = 0; i < 3; i++) text(c, '!', x + dir * (40 + i * 11), y - 112 - Math.abs(Math.sin(t * 9 + i)) * 8, 16, '#e74c3c', 'center', 900);
+        if (o.mode === 'rogue' && Math.floor(t * 1.7) % 3 === 0) { // jiskry z poškozené hlavy
+          const k = (t * 1.7) % 1;
+          text(c, '✦', x + dir * 66 + Math.sin(t * 40) * 6, y - 92 - k * 14, 10, '#f2c14e', 'center', 800);
+        }
+      },
+    },
+    // rolovací vrata (rampa); open = jak moc jsou vytažená, inside: 'warehouse' | 'outside' = co je vidět skrz
+    rollgate: {
+      wall: true, w: 190, h: 215,
+      draw(c, o, t, g) {
+        const { x, y } = o, w = o.w, h = o.h, L = x - w / 2;
+        box(c, L - 12, y - h - 14, w + 24, h + 14, '#3d4247', 3);
+        c.save(); c.beginPath(); c.rect(L - 12, y - h - 14, w + 24, 12); c.clip();
+        for (let i = 0; i * 16 < w + 40; i++) {
+          const bx = L - 20 + i * 16; c.fillStyle = i % 2 ? '#f2c14e' : '#222';
+          c.beginPath(); c.moveTo(bx, y - h - 14); c.lineTo(bx + 10, y - h - 14); c.lineTo(bx + 2, y - h - 2); c.lineTo(bx - 8, y - h - 2); c.fill();
+        }
+        c.restore();
+        const oh = h * (U.val(o.open, g) ?? 0.42);
+        box(c, L, y - h, w, h, '#1a1d21');
+        if (oh < 12) { /* zavřeno: dovnitř není vidět */ } else if (o.inside === 'warehouse') {
+          box(c, L + 14, y - oh + 8, 8, oh - 8, 'rgba(47,109,181,.55)'); box(c, L + 14, y - oh * 0.55, 70, 5, 'rgba(230,126,34,.55)');
+          box(c, L + 26, y - oh * 0.55 - 26, 30, 26, 'rgba(176,136,80,.6)'); box(c, L + 110, y - 34, 40, 34, 'rgba(176,136,80,.5)');
+        } else if (o.inside === 'outside') box(c, L, y - oh, w, oh, 'rgba(150,175,195,.45)');
+        for (let ly = y - h; ly < y - oh; ly += 12) { box(c, L, ly, w, 11, '#9aa3ab'); box(c, L, ly + 9, w, 2, '#7d868e'); }
+        box(c, L, y - oh - 6, w, 7, '#5d656c', 2);
+        if (oh < 1) { c.strokeStyle = '#8a8f94'; c.lineWidth = 3; c.beginPath(); c.arc(x, y - 30, 6, Math.PI, 0); c.stroke(); box(c, x - 9, y - 30, 18, 14, '#c9a227', 2); }
+        if (o.sign) { box(c, x - 74, y - h - 50, 148, 26, '#2c3e50', 4); text(c, o.sign, x, y - h - 37, 12, '#fff', 'center', 700); }
+        box(c, x - 60, y + 4, 120, 14, 'rgba(60,50,40,0.35)', 4);
+      },
+    },
+    // žlutá bezpečnostní čára na podlaze
+    safetyline: {
+      under: true, w: 600, h: 8, d: 0,
+      draw(c, o) { const L = o.x - o.w / 2; for (let bx = L; bx < L + o.w; bx += 44) box(c, bx, o.y - 4, 28, 6, 'rgba(242,193,78,.8)', 1); },
+    },
+    // nabíjecí stanice pro robotické krávy
+    charger: {
+      w: 100, h: 60, d: 20,
+      draw(c, o, t) {
+        const { x, y } = o;
+        shadow(c, x, y, 96);
+        box(c, x - 46, y - 12, 92, 12, '#4a4f57', 3);
+        box(c, x + 24, y - 60, 22, 50, '#5d656c', 3);
+        circ(c, x + 35, y - 49, 4, Math.floor(t * 2) % 2 ? '#3ddc84' : '#0d3d22');
+        c.fillStyle = '#f2c14e'; c.beginPath();
+        c.moveTo(x - 4, y - 11); c.lineTo(x + 6, y - 11); c.lineTo(x + 1, y - 6); c.lineTo(x + 7, y - 6); c.lineTo(x - 6, y + 0); c.lineTo(x - 1, y - 6); c.lineTo(x - 7, y - 6); c.closePath(); c.fill();
+      },
+    },
+    // kovový regál v dílně (stojny s dírkami, plechové police); věci na policích podle seed, label = popisek prázdné krabice nahoře
+    shelving: {
+      w: 150, h: 236, d: 30,
+      draw(c, o) {
+        const { x, y } = o, w = o.w, L = x - w / 2, H = 226, lv = 4, gap = (H - 14) / lv;
+        shadow(c, x, y, w);
+        for (const ux of [L, L + w - 7]) {
+          box(c, ux, y - H, 7, H, '#8c939b', 1);
+          for (let k = 10; k < H - 6; k += 13) box(c, ux + 2, y - H + k, 3, 6, '#5f666d');
+        }
+        for (let i = 0; i <= lv; i++) { const sy = y - 8 - i * gap; box(c, L + 2, sy, w - 4, 6, '#a3aab1', 1); box(c, L + 2, sy + 5, w - 4, 2, '#6d747b'); }
+        c.save(); c.beginPath(); c.rect(L + 7, y - H, w - 14, H); c.clip();
+        for (let i = 0; i < lv; i++) {
+          const sy = y - 8 - i * gap; // horní hrana police, věci na ní stojí
+          let bx = L + 12;
+          for (let n = 0; n < 6 && bx < L + w - 20; n++) {
+            const hv = Math.sin((o.seed || 1) * 12.9898 + i * 78.233 + n * 37.719) * 43758.5453, s = Math.floor((hv - Math.floor(hv)) * 89), kind = s % 7;
+            if (i === lv - 1 && n === 0 && o.label) { // prázdná krabice s popiskem
+              box(c, bx, sy - 30, 58, 30, '#c49a6c', 2); box(c, bx + 4, sy - 34, 50, 6, '#b08850', 1);
+              box(c, bx + 5, sy - 22, 48, 11, '#f5f5f5', 1); text(c, o.label, bx + 29, sy - 16.5, 7, '#c0392b', 'center', 800);
+              bx += 66; continue;
+            }
+            if (kind === 0) { // plechovka barvy
+              box(c, bx, sy - 24, 20, 24, ['#c0392b', '#2980b9', '#f1c40f', '#ecf0f1'][s % 4], 2); ell(c, bx + 10, sy - 24, 10, 3, '#bdc3c7');
+              box(c, bx, sy - 16, 20, 7, 'rgba(255,255,255,.55)'); bx += 26;
+            } else if (kind === 1) { // klubko kabelu
+              ell(c, bx + 15, sy - 14, 15, 14, ['#e67e22', '#2c3e50', '#27ae60'][s % 3]); ell(c, bx + 15, sy - 14, 6, 6, '#3d4247'); bx += 34;
+            } else if (kind === 2) { // kufr s nářadím
+              box(c, bx, sy - 20, 40, 20, '#c0392b', 3); box(c, bx + 13, sy - 26, 14, 4, '#222', 2); box(c, bx, sy - 12, 40, 3, '#7b241c'); bx += 46;
+            } else if (kind === 3) { // role izolepy
+              for (const d of [9, 25]) { ell(c, bx + d, sy - 9, 9, 9, '#bfc4c9'); ell(c, bx + d, sy - 9, 4, 4, '#5f666d'); }
+              bx += 38;
+            } else if (kind === 4) { // sklenice se šroubky
+              box(c, bx, sy - 18, 16, 18, 'rgba(200,225,235,.7)', 3); box(c, bx + 2, sy - 9, 12, 8, '#7f8c8d', 2); box(c, bx - 1, sy - 21, 18, 4, '#c0392b', 1); bx += 22;
+            } else if (kind === 5) bx += 18; // mezera
+            else { // krabice
+              const bw = 30 + (s % 14), bh = 18 + (s % 12);
+              box(c, bx, sy - bh, bw, bh, ['#c49a6c', '#b08850', '#d2b48c'][s % 3], 2); line(c, bx + bw / 2, sy - bh, bx + bw / 2, sy, 'rgba(0,0,0,.15)', 2); bx += bw + 6;
+            }
+          }
+        }
+        c.restore();
+      },
+    },
+    // velká nádrž na šedou vodu (střecha): válec na nohách, žebřík, cedule, kohout dole, holubí trus na víku
+    watertank: {
+      w: 240, h: 320, d: 60,
+      draw(c, o, t) {
+        const { x, y } = o, R = 100, top = y - 300;
+        shadow(c, x, y, 230);
+        for (const lx of [-80, -30, 30, 80]) box(c, x + lx - 5, y - 70, 10, 70, '#5d656c', 1);
+        box(c, x - 100, y - 76, 200, 10, '#4a4f57', 2);
+        box(c, x - R, top + 20, 2 * R, 210, '#9aa3ab', 6);
+        ell(c, x, top + 20, R, 18, '#b4bcc3'); ell(c, x, top + 20, R - 10, 13, '#8a9299');
+        for (let k = 0; k < 4; k++) box(c, x - R, top + 60 + k * 45, 2 * R, 4, 'rgba(0,0,0,.12)');
+        box(c, x - 70, top + 104, 140, 34, '#f2c14e', 3);
+        text(c, 'ŠEDÁ VODA', x, top + 116, 12, '#2c3e50', 'center', 900); text(c, 'NEPITNÁ', x, top + 130, 9, '#c0392b', 'center', 800);
+        line(c, x + R - 18, top + 10, x + R - 18, y - 70, '#6d747b', 3); line(c, x + R - 2, top + 10, x + R - 2, y - 70, '#6d747b', 3);
+        for (let ly = top + 22; ly < y - 70; ly += 18) line(c, x + R - 18, ly, x + R - 2, ly, '#6d747b', 2);
+        box(c, x - 64, y - 98, 28, 10, '#7f8c8d', 2); box(c, x - 42, y - 94, 6, 14, '#7f8c8d', 1); circ(c, x - 56, y - 102, 5, '#c0392b');
+        const k = (t * 1.3) % 1; circ(c, x - 39, y - 78 + k * 30, 2, `rgba(140,150,120,${1 - k})`);
+        for (let i = 0; i < 7; i++) ell(c, x - 80 + i * 26, top + 20 + ((i * 7) % 5), 6, 3, '#f4f1ea');
+        for (let i = 0; i < 5; i++) ell(c, x - 70 + i * 34, top + 60 + ((i * 11) % 120), 3, 6, 'rgba(244,241,234,.8)');
+      },
+    },
+    // heliport: kruh s H na střeše
+    helipad: {
+      under: true, w: 560, h: 160, d: 0,
+      draw(c, o) {
+        const { x, y } = o;
+        ell(c, x, y, 270, 70, '#4d5257'); ell(c, x, y, 250, 62, '#575c61');
+        c.strokeStyle = '#f2c14e'; c.lineWidth = 6; c.beginPath(); c.ellipse(x, y, 230, 56, 0, 0, Math.PI * 2); c.stroke();
+        box(c, x - 80, y - 24, 22, 48, '#f0f0f0'); box(c, x + 58, y - 24, 22, 48, '#f0f0f0'); box(c, x - 58, y - 7, 116, 14, '#f0f0f0');
+      },
+    },
+    // firemní vrtulník
+    helicopter: {
+      w: 460, h: 190, d: 70,
+      draw(c, o, t) {
+        const { x, y } = o, col = o.color || '#1f3a5f';
+        shadow(c, x, y, 380);
+        box(c, x - 120, y - 8, 220, 7, '#2b2f33', 3); box(c, x - 90, y - 28, 6, 22, '#2b2f33'); box(c, x + 50, y - 28, 6, 22, '#2b2f33');
+        c.fillStyle = col; c.beginPath(); c.moveTo(x + 70, y - 82); c.lineTo(x + 250, y - 104); c.lineTo(x + 250, y - 90); c.lineTo(x + 70, y - 56); c.closePath(); c.fill();
+        box(c, x + 236, y - 132, 18, 44, shade(col, -0.15), 4);
+        const a = t * 0.5; line(c, x + 245 + Math.cos(a) * 22, y - 110 + Math.sin(a) * 22, x + 245 - Math.cos(a) * 22, y - 110 - Math.sin(a) * 22, '#333', 3);
+        c.save(); c.beginPath(); c.ellipse(x - 10, y - 76, 105, 52, 0, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.clip();
+        c.fillStyle = 'rgba(170,215,240,.9)'; c.beginPath(); c.ellipse(x - 100, y - 86, 58, 40, 0, 0, Math.PI * 2); c.fill();
+        box(c, x - 10, y - 104, 56, 30, 'rgba(170,215,240,.8)', 6);
+        box(c, x - 115, y - 46, 230, 6, shade(col, 0.25));
+        c.restore();
+        text(c, 'CORPORA', x + 25, y - 58, 12, '#f2c14e', 'center', 900);
+        box(c, x - 16, y - 138, 32, 12, '#2b2f33', 3);
+        const sw = Math.sin(t * 0.8) * 2;
+        line(c, x - 220, y - 138 + sw, x + 200, y - 142 - sw, '#2b2f33', 5);
+      },
+    },
+    // holub: zobe ze země, občas pokývá hlavou
+    pigeon: {
+      w: 40, h: 34, d: 0,
+      draw(c, o, t) {
+        const { x, y } = o, f = o.flip ? -1 : 1, pk = Math.pow(Math.max(0, Math.sin(t * 2.2 + (o.seed || 0) * 1.7)), 8);
+        c.save(); c.translate(x, y); c.scale(f, 1);
+        ell(c, 0, 0, 12, 3, 'rgba(0,0,0,.18)');
+        line(c, -2, -6, -3, 0, '#d35400', 1.6); line(c, 3, -6, 3, 0, '#d35400', 1.6);
+        ell(c, -10, -13, 7, 4, '#6d7883');
+        ell(c, 0, -12, 13, 8, '#8e9aa6');
+        ell(c, 1, -14, 8, 4, '#7c8894');
+        const hx = 10 + pk * 5, hy = -21 + pk * 15;
+        line(c, 7, -16, hx, hy, '#6f8a8a', 6);
+        circ(c, hx, hy, 5, '#7c8894'); circ(c, hx + 2, hy - 1, 1.2, '#111'); box(c, hx + 4, hy, 4, 2, '#e0b090');
+        c.restore();
+      },
+    },
+    // holubí trus na zemi
+    birdpoop: {
+      under: true, w: 70, h: 20, d: 0,
+      draw(c, o) {
+        const { x, y } = o, n = o.n || 3, sd = o.seed || 1;
+        for (let i = 0; i < n; i++) {
+          const dx = ((i * 37 + sd * 13) % 60) - 30, dy = ((i * 23 + sd * 7) % 16) - 8;
+          ell(c, x + dx, y + dy, 6, 2.5, '#f4f1ea'); ell(c, x + dx + 1, y + dy, 2, 1, '#8a8f94');
+        }
+      },
+    },
+    // prosklené dveře; behind: 'heli' (heliport s vrtulníkem) | 'office' (ředitelna)
+    glassdoor: {
+      wall: true, w: 120, h: 210,
+      draw(c, o, t, g) {
+        const { x, y } = o, w = o.w, h = o.h, L = x - w / 2;
+        box(c, L - 8, y - h - 8, w + 16, h + 8, o.frame || '#5b3a24', 3);
+        if (o.behind === 'heli') {
+          const [s1, s2] = sky(g ? g.hour : 12), gr = c.createLinearGradient(0, y - h, 0, y);
+          gr.addColorStop(0, s1); gr.addColorStop(1, s2); c.fillStyle = gr; c.fillRect(L, y - h, w, h);
+          box(c, L, y - 60, w, 60, '#5a5f64');
+          c.save(); c.beginPath(); c.rect(L, y - h, w, h); c.clip();
+          c.fillStyle = '#1f3a5f'; c.beginPath(); c.ellipse(x - 4, y - 70, 40, 20, 0, 0, Math.PI * 2); c.fill();
+          box(c, x + 26, y - 78, 60, 6, '#1f3a5f'); line(c, x - 70, y - 98, x + 60, y - 100, '#2b2f33', 3); box(c, x - 34, y - 52, 70, 3, '#2b2f33');
+          c.restore();
+        } else {
+          box(c, L, y - h, w, h, '#4a3426');
+          box(c, L, y - 70, w, 70, '#7b2d2d'); box(c, L + 10, y - h + 30, 50, 100, '#5b3a24', 2);
+        }
+        c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(L + 14, y - h + 40); c.lineTo(L + 54, y - h + 6); c.moveTo(L + 20, y - h + 80); c.lineTo(L + 90, y - h + 20); c.stroke();
+        box(c, x - 2, y - h, 4, h, o.frame || '#5b3a24');
+        box(c, x + 8, y - h * 0.52, 5, 26, '#d4af37', 2); box(c, x - 13, y - h * 0.52, 5, 26, '#d4af37', 2);
+        if (o.sign) { box(c, x - 64, y - h - 40, 128, 26, '#2c3e50', 4); text(c, o.sign, x, y - h - 27, 12, '#fff', 'center', 700); }
+      },
+    },
+    // plošina pro umývače oken na lanech; top = pohled ze střechy (jeřábek na atice a horní hrana plošiny)
+    gondola: {
+      w: 300, h: 200, d: 40,
+      draw(c, o, t) {
+        const { x, y } = o, w = o.w, L = x - w / 2, sway = Math.sin(t * 0.7) * 2;
+        if (o.top) {
+          box(c, L + w - 6, y - 250, 14, 250, '#7f8c8d', 2);
+          box(c, L - 10, y - 250, w + 24, 12, '#7f8c8d', 2);
+          line(c, L + 20, y - 238, L + 20 + sway, y - 44, '#333', 2); line(c, L + w - 30, y - 238, L + w - 30 + sway, y - 44, '#333', 2);
+          box(c, L + sway, y - 50, w, 8, '#f39c12', 2);
+          for (let i = 0; i <= 6; i++) box(c, L + sway + i * (w / 6) - 2, y - 50, 4, 50, '#e67e22');
+          if (o.sign) { box(c, x - 74, y - 290, 148, 26, '#2c3e50', 4); text(c, o.sign, x, y - 277, 12, '#fff', 'center', 700); }
+          return;
+        }
+        line(c, L + 20, y - 480, L + 20 + sway, y - 120, '#333', 2); line(c, L + w - 20, y - 480, L + w - 20 + sway, y - 120, '#333', 2); // lana až ke střeše
+        c.save(); c.translate(sway, 0);
+        shadow(c, x, y, w);
+        box(c, L, y - 30, w, 30, '#5d656c', 3);
+        box(c, L, y - 120, w, 8, '#f39c12', 2);
+        for (let i = 0; i <= 6; i++) box(c, L + i * (w / 6) - 2, y - 120, 4, 92, '#e67e22');
+        box(c, L, y - 72, w, 4, '#e67e22');
+        box(c, x + 70, y - 58, 26, 28, '#2980b9', 4); box(c, x + 74, y - 64, 18, 4, '#1f6391');
+        line(c, x - 90, y - 34, x - 62, y - 110, '#7f8c8d', 3); box(c, x - 76, y - 116, 30, 6, '#2c3e50', 2);
+        box(c, x - 62, y - 104, 124, 18, '#ffffff', 2); text(c, 'PRÁCE VE VÝŠKÁCH', x, y - 95, 8, '#c0392b', 'center', 900);
+        c.restore();
+      },
+    },
+    // kohoutek na užitkovou vodu se sběrným barelem (sklad vody): teče jen po kapkách
+    tap: {
+      w: 100, h: 270, d: 30,
+      draw(c, o, t) {
+        const { x, y } = o;
+        box(c, x - 6, y - 270, 12, 172, '#7f8c8d', 2);
+        box(c, x - 6, y - 104, 46, 12, '#7f8c8d', 3); box(c, x + 30, y - 100, 10, 14, '#7f8c8d', 2);
+        circ(c, x, y - 128, 11, '#c0392b'); line(c, x - 11, y - 128, x + 11, y - 128, '#7b241c', 3); line(c, x, y - 139, x, y - 117, '#7b241c', 3);
+        waterJug(c, x + 35, y, 0.08);
+        const k = (t * 1.1) % 1; circ(c, x + 35, y - 84 + k * 22, 2.2, `rgba(90,160,230,${1 - k * 0.6})`);
+      },
+    },
+    // stoh barelů na paletě (sklad vody); full = plné
+    barrels: {
+      w: 150, h: 130, d: 40,
+      draw(c, o) {
+        const { x, y } = o, n = o.n || 6;
+        shadow(c, x, y, 140);
+        box(c, x - 70, y - 10, 140, 10, '#8a6a4b', 2);
+        for (let i = 0; i < n; i++) { const r = Math.floor(i / 3), k = i % 3; waterJug(c, x - 44 + k * 44 + (r % 2) * 22, y - 10 - r * 66, o.full ? 0.9 : 0); }
+      },
+    },
+    // nástěnná polička s hrnky dnem vzhůru (u vodníka); jeden se občas zachvěje
+    mugshelf: {
+      wall: true, w: 210, h: 60,
+      draw(c, o, t) {
+        const { x, y } = o, w = o.w, L = x - w / 2, cols = ['#ecf0f1', '#e74c3c', '#f1c40f', '#3498db', '#ecf0f1', '#27ae60'];
+        box(c, L, y - 8, w, 8, '#8a6a4b', 2); box(c, L + 12, y, 6, 14, '#6d5238'); box(c, L + w - 18, y, 6, 14, '#6d5238');
+        for (let i = 0; i < 6; i++) {
+          const jig = i === 2 && t % 9 < 0.5 ? Math.sin(t * 60) * 1.5 : 0, mx = L + 22 + i * 33 + jig;
+          box(c, mx - 11, y - 34, 22, 26, cols[i], 4); box(c, mx - 13, y - 12, 26, 4, shade(cols[i], -0.15), 2);
+          c.strokeStyle = shade(cols[i], -0.2); c.lineWidth = 3; c.beginPath(); c.arc(mx + 12, y - 22, 6, -Math.PI / 2, Math.PI / 2); c.stroke();
+        }
       },
     },
     ventout: {
@@ -1321,7 +1944,7 @@ const Draw = (() => {
     dotprinter: {
       w: 110, h: 70, d: 30,
       draw(c, o, t, g) {
-        const { x, y } = o;
+        const x = o.x, y = o.y - (o.elev || 0); // elev: stojí na stole
         box(c, x - 52, y - 40, 104, 40, '#d6d0be', 6);
         box(c, x - 44, y - 50, 88, 12, '#bdb6a2', 3);
         for (let i = 0; i < 6; i++) box(c, x - 40 + i * 14, y - 18, 8, 4, '#8a8576');
@@ -1742,7 +2365,7 @@ const Draw = (() => {
    * look: { skin, hair, hairStyle, shirt, jacket, pants, skirt, legs, shoes,
    *         tie, glasses, headphones, cap, beard, mustache, overalls, lanyard, belly,
    *         skirtShort (sukně nad kolena), garters (barva podvazků s krajkovým lemem punčoch),
-   *         neckline (výstřih halenky), lips (rtěnka), cig (cigareta v ruce), mop (mop v ruce) }
+   *         neckline (výstřih halenky), lips (rtěnka), cig (cigareta v ruce), mop (mop v ruce), drip (kape z něj voda) }
    */
   function person(c, look, x, y, o = {}) {
     const s = o.scale || 1, f = o.facing || 1, t = o.time || 0;
@@ -1894,6 +2517,11 @@ const Draw = (() => {
       // vydechnutý obláček kouře chvíli po potáhnutí
       const ex = L.cig && !o.moving && !o.talking ? Math.pow(Math.max(0, Math.sin(t * 0.7 + (o.seed || 0) - 1.1)), 3) : 0;
       if (ex > 0.05) for (let i = 0; i < 3; i++) { c.fillStyle = `rgba(235,235,235,${0.5 * ex})`; c.beginPath(); c.arc(22 + (1 - ex) * 26 + i * 7, -98 - (1 - ex) * 12 - i * 3, 4 + i * 2 + (1 - ex) * 6, 0, Math.PI * 2); c.fill(); }
+    }
+    // vodník (look.drip): z šosu mu pořád kape a pod ním je loužička
+    if (L.drip) {
+      ell(c, -8, 1, 12, 3, 'rgba(90,160,230,.35)');
+      for (let i = 0; i < 3; i++) { const k = (t * 0.9 + i / 3) % 1; circ(c, -14 + i * 4, -44 + k * 42, 1.8, `rgba(90,160,230,${0.85 * (1 - k)})`); }
     }
     c.restore();
   }

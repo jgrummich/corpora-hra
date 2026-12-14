@@ -60,7 +60,7 @@ GAME_DATA.rage = {
       reply: '*chladně* To je tak… korporátní. Fuj.',
     },
     ajtak: {
-      lines: ['Ty buřte z katakomb! Restartuj se! Restartuj si celej život!', 'Ticket sem, ticket tam, a stejně to nakonec spraví opravář z roku 1994! Jseš helpdesk bez help a bez desk!', 'Celý vaše IT je jedna velká B L B …'],
+      lines: ['Ty švábe z katakomb! Vedoucí IT, a jediný, co vedeš, je fronta ticketů!', 'Ticket sem, ticket tam, a stejně to nakonec spraví opravář z roku 1994! Jseš helpdesk bez help a bez desk!', 'Restartuj se! Jseš úplnej obyčejnej Š V …'],
       reply: '*zbledne* …Založ si na to ticket.',
     },
     kaja: {
@@ -114,10 +114,6 @@ GAME_DATA.rage = {
     ucetni3: {
       lines: ['Ty červený lodičky! Celej den si lakuješ nehty nad fakturama!', 'Strašně důležitá práce? Jediná důležitá věc tady je, kdy je oběd!', 'Ty jedna nalakovaná N U L …'],
       reply: '*fouká na nehty* Promiň, neslyšela jsem. Schne mi lak.',
-    },
-    radek: {
-      lines: ['Ty švábe! Vedoucí IT, kterej ani neví, kde jeho IT sedí!', 'Celej rok tancuješ na poradách na stole! Synergie? Já ti dám synergii!', 'Jseš úplnej obyčejnej Š V …'],
-      reply: '*mávne lahví* Hej! Pozvěte ho na pátek, ten má energii!',
     },
     sykorova: {
       lines: ['Ty finanční ďáblice! Škrtáš nám kafe a sama tancuješ na stole se šampaňským!', 'Rozpočet! Rozpočet! Ty jsi ten rozpočet propila!', 'Ty jedna vypočítavá Ú S P O R …'],

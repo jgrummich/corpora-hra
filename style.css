@@ -37,6 +37,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 #toasts { position: absolute; right: 16px; top: 72px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
 .toast { background: rgba(18,22,30,.9); border: 1px solid rgba(242,193,78,.5); padding: 10px 16px; border-radius: 10px; font-size: 15px; max-width: 380px; animation: toastIn .25s ease-out; }
 .toast.out { opacity: 0; transform: translateX(20px); transition: all .4s; }
+.toast.sticky { border-color: rgba(242,193,78,.95); box-shadow: 0 0 0 1px rgba(242,193,78,.25); }
 @keyframes toastIn { from { opacity: 0; transform: translateX(30px); } }
 
 /* ---------- DIALOG (spodní čtvrtina jako v původní verzi) ---------- */
@@ -82,6 +83,11 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: #f2c14e; }
 .stat .bar i { display: block; height: 100%; width: 0; border-radius: 3px; transition: width .4s; }
 #clock-perks { display: flex; gap: 2px; font-size: 18px; }
 #clock-perks:empty { display: none; }
+#clock-money { position: relative; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: #f6e27a; }
+#clock-status { display: flex; gap: 2px; font-size: 18px; }
+#clock-status:empty { display: none; }
+#clock-status .status { cursor: help; animation: statusPulse 1.6s ease-in-out infinite; }
+@keyframes statusPulse { 50% { transform: scale(1.15); } }
 #clock-perks .perk { cursor: help; }
 
 /* ---------- jméno + pozice v dialogu ---------- */
@@ -261,9 +267,12 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 .compact #hint { bottom: 10px; font-size: 16px; }
 .compact.touch #hint, .touch .compact #hint { right: 8px; bottom: 8px; max-width: 300px; }
 
-/* dialog: přes půl obrazovky, bez portrétu (jméno je u každé repliky), velké volby */
-.compact #dialog { height: 52%; grid-template-columns: 1fr 44%; gap: 8px; padding: 8px; }
-.compact #dlg-portrait { display: none; }
+/* dialog: přes půl obrazovky, úzký portrét mluvčího vlevo (ať je vidět, s kým mluvím), užší panel s volbami */
+.compact #dialog { height: 52%; grid-template-columns: 88px 1fr 37%; gap: 8px; padding: 8px; }
+.compact #dlg-portrait { border-radius: 10px; }
+.compact #portrait { width: 82px; height: 96px; }
+.compact #dlg-name { font-size: 11px; padding: 2px 4px 5px; line-height: 1.15; }
+.compact #dlg-name small { font-size: 9px; }
 .compact #dlg-log { font-size: 17px; line-height: 1.4; padding: 10px 12px; }
 .compact #dlg-log p.action { font-size: 15px; }
 .compact #dlg-choices { padding: 6px; gap: 5px; justify-content: flex-start; }
@@ -305,6 +314,19 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 
 /* monitor počítače */
 .compact .dk-login { gap: 8px; }
+/* zaseknutá aktualizace (Frantův počítač) */
+.dk-update { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center; background: #0b5cad; color: #fff; position: relative; }
+.dk-update.stuck { background: #0a4a8c; }
+.dk-upd-spin { width: 48px; height: 48px; position: relative; margin-bottom: 6px; }
+.dk-upd-spin i { position: absolute; left: 50%; top: 0; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #fff; transform-origin: 3.5px 24px; animation: dk-upd-spin 1.8s cubic-bezier(.55,.1,.45,.9) infinite; }
+.dk-upd-spin i:nth-child(2) { animation-delay: .1s; opacity: .85; } .dk-upd-spin i:nth-child(3) { animation-delay: .2s; opacity: .7; }
+.dk-upd-spin i:nth-child(4) { animation-delay: .3s; opacity: .55; } .dk-upd-spin i:nth-child(5) { animation-delay: .4s; opacity: .4; }
+@keyframes dk-upd-spin { to { transform: rotate(360deg); } }
+.dk-upd-title { font-size: 22px; font-weight: 300; }
+.dk-upd-pct { font-size: 17px; }
+.dk-upd-bar { width: min(360px, 70%); height: 6px; border-radius: 3px; background: rgba(255,255,255,.25); overflow: hidden; }
+.dk-upd-bar i { display: block; height: 100%; background: #fff; transition: width .9s linear; }
+.dk-upd-note { font-size: 13px; opacity: .85; max-width: 420px; }
 .compact .dk-avatar { width: 76px; height: 76px; font-size: 30px; }
 .compact .dk-user { font-size: 22px; }
 .compact .dk-input { width: 280px; font-size: 18px; padding: 11px 12px; }
@@ -372,7 +394,7 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 .detail-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 10px 8px 16px; background: rgba(255,255,255,.06); }
 .detail-x { width: 44px; height: 40px; border-radius: 10px; border: 0; background: #c0392b; color: #fff; font-size: 20px; cursor: pointer; }
 #detail-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 10px; }
-.poster-svg { height: 100%; max-width: 100%; display: block; border-radius: 6px; }
+.poster-svg { height: 100%; max-width: 100%; display: block; border-radius: 6px; object-fit: contain; }
 
 /* ---------- zavirovaný počítač ---------- */
 .dk-virus { position: absolute; inset: 0; pointer-events: none; }
@@ -396,6 +418,7 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 .stat-pop { position: absolute; left: 74px; top: -3px; font-style: normal; font-weight: 800; font-size: 13px; pointer-events: none; text-shadow: 0 1px 2px #000; animation: statpop 1.6s ease-out forwards; white-space: nowrap; }
 .stat-pop.s-stress.up { color: #ff7b6b; } .stat-pop.s-stress.down { color: #7bed9f; }
 .stat-pop.s-energy.up { color: #7bed9f; } .stat-pop.s-energy.down { color: #ffb84d; }
+.stat-pop.money { left: 0; top: -16px; } .stat-pop.money.up { color: #7bed9f; } .stat-pop.money.down { color: #ff9f6b; }
 @keyframes statpop { 0% { opacity: 0; transform: translateX(-4px); } 15% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(10px); } }
 .stat.flash .bar { animation: statflash .6s; }
 @keyframes statflash { 0%, 100% { box-shadow: none; } 40% { box-shadow: 0 0 0 2px rgba(255,255,255,.7); } }

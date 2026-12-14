@@ -151,6 +151,43 @@ const Sound = (() => {
       };
       L.vol = 0.55; L.managed = true;
     },
+    // marketing – psi občas štěknou (jednou nebo dvakrát po sobě)
+    barks: (L, out) => {
+      L.tick = (dt) => every(L, 'bark', 3, 11, dt, () => {
+        const n = Math.random() < 0.4 ? 2 : 1, base = rnd(380, 640);
+        for (let i = 0; i < n; i++) {
+          const t0 = ctx.currentTime + i * rnd(0.16, 0.24);
+          tone(out, { f: base * 1.25, f2: base * 0.8, slide: 0.08, type: 'sawtooth', t: t0, a: 0.004, d: 0.1, v: 0.06 });
+          burst(out, { t: t0, d: 0.08, v: 0.2, f: base * 2, q: 1.5 });
+        }
+      });
+      L.vol = 0.5;
+    },
+    // sklad – servomotory robotických krav, cupitání kovových nohou a občas rána
+    robots: (L, out) => {
+      L.nodes.push(osc('sawtooth', 92, filt('lowpass', 380, 0.8, gain(0.05, out))));
+      L.tick = (dt) => {
+        every(L, 'servo', 0.6, 2.2, dt, () => tone(out, { f: rnd(500, 700), f2: rnd(800, 1100), slide: 0.2, type: 'triangle', d: 0.22, v: 0.035 }));
+        every(L, 'step', 0.22, 0.55, dt, () => burst(out, { d: 0.03, v: 0.1, f: 1400, q: 2 }));
+        every(L, 'clank', 9, 22, dt, () => {
+          burst(out, { d: 0.25, v: 0.45, type: 'lowpass', f: 400, kind: 'brown' });
+          tone(out, { f: 140, f2: 70, slide: 0.2, type: 'triangle', d: 0.35, v: 0.18 });
+        });
+      };
+      L.vol = 0.55;
+    },
+    // střecha – holubi vrkají a občas zatřepou křídly
+    pigeons: (L, out) => {
+      L.tick = (dt) => {
+        every(L, 'coo', 3, 8, dt, () => {
+          const t0 = ctx.currentTime, f = rnd(300, 380);
+          tone(out, { f, f2: f * 0.8, slide: 0.18, type: 'sine', t: t0, a: 0.03, d: 0.22, v: 0.08 });
+          tone(out, { f: f * 1.05, f2: f * 0.75, slide: 0.3, type: 'sine', t: t0 + 0.3, a: 0.04, d: 0.4, v: 0.07 });
+        });
+        every(L, 'flap', 7, 18, dt, () => { for (let i = 0; i < 4; i++) burst(out, { t: ctx.currentTime + i * 0.07, d: 0.05, v: 0.12, f: 900, q: 0.8 }); });
+      };
+      L.vol = 0.6;
+    },
     // servery – vzduch z ventilátorů, pískání, cvakání disků
     servers: (L, out) => {
       L.nodes.push(noiseSrc('pink', filt('highpass', 1200, 0.7, gain(0.14, out))));

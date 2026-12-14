@@ -101,6 +101,7 @@ function route(from, to) {
 
 /** Kam se má postava postavit, aby mohla použít objekt. */
 function standPoint(o) {
+  if (o.P && o.P.pos) return Rooms[o.room].grid.nearest(o.vx ?? o.x, (o.vy ?? o.y) + 28); // pohyblivý objekt: kde je teď
   if (o._stand) return o._stand;
   const r = Rooms[o.room];
   const p = o.stand || (o.wall ? { x: o.x, y: r.floorTop + 46 } : { x: o.x, y: o.y + 28 });
@@ -213,6 +214,9 @@ const api = {
   take: (id) => { G.state.inv = G.state.inv.filter((x) => x !== id); UI.refresh(); },
   say: (text, who = 'player') => say(who, text),
   toast: (t) => UI.toast(t),
+  /** Hláška, která nezmizí sama: drží se, dokud ji obsah neodebere přes untoast(klíč). */
+  toastSticky: (key, t) => UI.toastSticky(key, t),
+  untoast: (key) => UI.untoast(key),
   advance: (m) => { G.state.minutes = Math.min(dayLen(), G.state.minutes + m); tickStats(m); UI.updateClock(); },
   npcRoom: (id) => G.npcs[id] && G.npcs[id].room,
   endDay: () => endDay(),
@@ -240,6 +244,21 @@ const api = {
   setStat: (k, v) => { G.state.stats[k] = U.clamp(v, 0, statMax(k)); UI.refreshStats(); },
   /** Přesune hráče do jiné místnosti (např. výtahem). */
   goto: (room) => { if (Dialog.def) Dialog.end(); changeRoom(room); },
+  /** Nucený přesun (např. nevolnost): zavře počítač i rozhovor, zastaví chůzi. */
+  forceRoom: (room) => {
+    if (G.mode === 'desktop') Desk.close();
+    if (Dialog.def) Dialog.end();
+    G.pending = null; G.marker = null; G.player.stop();
+    if (G.room.id !== room) changeRoom(room);
+  },
+  /** Peníze hráče (flag money). */
+  get money() { return (G.state && G.state.flags.money) || 0; },
+  addMoney: (n) => {
+    const before = api.money;
+    G.state.flags.money = Math.max(0, Math.round(before + n));
+    UI.moneyPop(G.state.flags.money - before);
+    UI.updateClock();
+  },
   get name() { return G.state ? G.state.name : D.player.name; },
   get company() { return D.company; },
   get hour() { return D.dayStart + (G.state ? G.state.minutes : 0) / 60; },
@@ -349,6 +368,7 @@ function placeNpcBySchedule(a) {
 }
 
 function setupWorld(state) {
+  UI.clearSticky();
   G.state = state;
   if (D.migrate) D.migrate(state); // starší uložené hry (zrušené místnosti, předměty, karma…)
   if (!Rooms[state.room]) { state.room = D.start.room; state.player = { x: D.start.x, y: D.start.y, facing: 1 }; }
@@ -548,7 +568,8 @@ function hitTest(wx, wy, pad = 0) {
   const objs = G.room.objects.filter(isHot).sort((a, b) => (b.wall ? -1e4 : 0) + b.y - ((a.wall ? -1e4 : 0) + a.y));
   for (const o of objs) {
     const extra = o.sign ? 44 : 0;
-    if (U.inRect(grow({ x: o.x - o.w / 2, y: o.y - o.h - extra, w: o.w, h: o.h + extra }), wx, wy)) return { kind: 'obj', ref: o };
+    const ox = o.vx ?? o.x, oy = o.vy ?? o.y; // pohyblivé objekty se klikají tam, kde zrovna jsou
+    if (U.inRect(grow({ x: ox - o.w / 2, y: oy - o.h - extra, w: o.w, h: o.h + extra }), wx, wy)) return { kind: 'obj', ref: o };
   }
   return null;
 }
@@ -574,7 +595,7 @@ function hotspotLabel(h) {
   }
   if (G.selItem) {
     const it = D.items[G.selItem] || { name: G.selItem };
-    return { verb: `Použít: ${it.name} na`, name: h.kind === 'npc' ? h.ref.name : U.val(h.ref.name, api) };
+    return { verb: `Použít: ${U.val(it.name, api)} na`, name: h.kind === 'npc' ? h.ref.name : U.val(h.ref.name, api) };
   }
   if (h.kind === 'npc') return { verb: 'Mluvit', name: h.ref.name };
   const o = h.ref;
@@ -609,6 +630,8 @@ function arrive(h, tries) {
 
     if (Rage.on) return Rage.scene(n);
     if (G.useItem) return Inv.useOn(h);
+    // Smraďoch apod.: postava s hráčem teď nechce mluvit (jen když ji osloví hráč)
+    { const block = D.talkBlock && D.talkBlock(api, n.id); if (block) return say(n.id, block); }
     // s nepřátelskou postavou se mluví jen o tom, co je nutné pro quest – jinak odmítne
     if (!Dialog.willTalk(n)) return Dialog.refuse(n);
     Dialog.start(n.def.dialog, n, null, true);
@@ -669,7 +692,7 @@ const Rage = {
   R() { return D.rage || {}; },
   pick(a) { return Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a; },
   type(o) { return (this.R().types || {})[o.type]; },
-  can(o) { return !o.to && !o.panel && !!(o.rage || this.type(o) || o.interactive); },
+  can(o) { return !o.to && !o.panel && !o.noRage && !!(o.rage || this.type(o) || o.interactive); }, // noRage: třeba psi
   isBroken(o) { return !!(G.state.rage && G.state.rage.broken[o.id]); },
   verb(o) { const t = this.type(o); return (t && t.verb) || 'Rozmlátit'; },
   objName(o) { return U.val(o.name, api) || (this.type(o) || {}).name || 'Věc'; },
@@ -759,8 +782,9 @@ const Rage = {
       const cy0 = o.y - o.h / 2;
       c.translate(o.x, cy0); c.rotate((rnd(1) < 0.5 ? -1 : 1) * (0.18 + rnd(2) * 0.25)); c.translate(-o.x, -cy0);
     } else if (!big) {
-      const dir = rnd(1) < 0.5 ? -1 : 1, px = o.x + dir * o.w / 2, ang = dir * Math.min(1.35, 0.35 + 70 / Math.max(40, o.w));
-      c.translate(px, o.y); c.rotate(ang); c.translate(-px, -o.y);
+      const ox = o.vx ?? o.x, oy = o.vy ?? o.y; // pohyblivé rekvizity se kreslí tam, kde zrovna jsou
+      const dir = rnd(1) < 0.5 ? -1 : 1, px = ox + dir * o.w / 2, ang = dir * Math.min(1.35, 0.35 + 70 / Math.max(40, o.w));
+      c.translate(px, oy); c.rotate(ang); c.translate(-px, -oy);
     }
     o.P.draw(c, o, t, api);
     c.restore();
@@ -792,6 +816,7 @@ function useObject(o) {
   if (o.to) {
     const lock = U.val(o.locked, api);
     if (lock) return api.say(lock);
+    if (o.stop && o.stop(api)) return; // někdo hráče u dveří zastaví (dialog)
     Sound.sfx(o.type === 'fencegate' ? 'gate' : 'door');
     return changeRoom(o.to);
   }
@@ -1096,7 +1121,7 @@ const UI = {
       const d = document.createElement('div');
       d.className = 'inv-item' + (G.selItem === id ? ' sel' : '') + (it.detail ? ' has-detail' : '');
       const hintTxt = it.detail ? '<i>Klikni pro zobrazení</i>' : G.selItem === id ? '<i>Vybráno – klikni na věc nebo postavu</i>' : '';
-      d.innerHTML = `${it.svg || it.icon}<div class="tip"><b>${it.name}</b>${it.desc || ''}${hintTxt ? '<br>' + hintTxt : ''}</div>`;
+      d.innerHTML = `${it.svg || it.icon}<div class="tip"><b>${U.val(it.name, api)}</b>${U.val(it.desc, api) || ''}${hintTxt ? '<br>' + hintTxt : ''}</div>`;
       d.addEventListener('click', () => Inv.click(id));
       inv.appendChild(d);
     }
@@ -1141,6 +1166,16 @@ const UI = {
       el.closest('.stat').classList.toggle('warn', (s.warnAt != null && v >= s.warnAt) || (s.warnBelow != null && v <= s.warnBelow));
     }
   },
+  /** Krátké „+95 Kč“ / „−20 Kč“ u peněz. */
+  moneyPop(n) {
+    const host = $('clock-money');
+    if (!host || !n) return;
+    const el = document.createElement('em');
+    el.className = `stat-pop money ${n > 0 ? 'up' : 'down'}`;
+    el.textContent = `${n > 0 ? '+' : '−'}${Math.abs(n)} Kč`;
+    host.appendChild(el);
+    setTimeout(() => el.remove(), 1700);
+  },
   /** Krátké „+10“ / „−8“ u ukazatele statu. */
   statPop(k, n) {
     const bar = $('stat-' + k);
@@ -1167,6 +1202,17 @@ const UI = {
     $('clock').classList.toggle('overtime', ot);
     $('clock-day').textContent = ot ? `⏰ PŘESČAS · den ${api.day}` : `${api.dayName} · den ${api.day}`;
     $('clock-time').textContent = api.timeStr;
+    // peníze a dočasné stavy (Smraďoch…) – překreslit jen při změně
+    const mo = $('clock-money');
+    if (mo && D.money) { const t = `${D.money.icon} ${api.money} ${D.money.unit}`; if (mo.dataset.t !== t) { mo.dataset.t = t; mo.firstChild ? (mo.firstChild.nodeValue = t) : mo.appendChild(document.createTextNode(t)); } }
+    const st = $('clock-status');
+    if (st && D.statuses) {
+      const list = D.statuses(api) || [], key = list.map((s) => s.icon + s.title).join('|');
+      if (st.dataset.key !== key) {
+        st.dataset.key = key; st.innerHTML = '';
+        for (const s of list) { const e = document.createElement('span'); e.className = 'status'; e.textContent = s.icon; e.title = s.title; st.appendChild(e); }
+      }
+    }
     if (Rage.on) {
       const left = Math.max(0, Math.ceil(G.state.rage.left ?? 0));
       $('rage-time').textContent = `${left} s na to, abys někoho seřval`;
@@ -1178,6 +1224,23 @@ const UI = {
     $('toasts').appendChild(el);
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, 3800);
   },
+  sticky: {},
+  toastSticky(key, text) {
+    const old = this.sticky[key];
+    if (old && old.isConnected) { if (old.textContent !== text) old.textContent = text; return; }
+    const el = document.createElement('div');
+    el.className = 'toast sticky'; el.textContent = text;
+    $('toasts').appendChild(el);
+    this.sticky[key] = el;
+  },
+  untoast(key) {
+    const el = this.sticky[key];
+    if (!el) return;
+    delete this.sticky[key];
+    el.classList.add('out'); setTimeout(() => el.remove(), 450);
+  },
+  /** Při načtení hry, nové hře a novém dni zmizí všechny přilepené hlášky. */
+  clearSticky() { for (const k of Object.keys(this.sticky)) { this.sticky[k].remove(); delete this.sticky[k]; } },
   hint(h) {
     const el = $('hint');
     if (!h) { if (el.innerHTML) el.innerHTML = ''; return; }
@@ -1397,7 +1460,7 @@ const Nuke = {
     G.mode = 'nuke'; this.t = 0; this.boomed = false; this.shown = false;
     G.fade = 1; G.fadeDir = -1; G.fadeSpeed = 1.2;
     $('hud').classList.add('hidden');
-    $('toasts').innerHTML = '';
+    $('toasts').innerHTML = ''; UI.sticky = {};
     Sound.setRoom(null); // ticho venku, jen vítr… a pak rána
     try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
   },
@@ -1671,7 +1734,19 @@ function drawRoom(c, room) {
   const W = room.width, top = room.floorTop, wall = room.wall, fl = room.floor;
   // zeď
   Draw.box(c, 0, 0, W, top, wall.color);
-  if (wall.bricks) {
+  if (wall.sky) {
+    // střecha: obloha přes celou zeď, panorama města a nízká atika
+    const [s1, s2] = Draw.sky(api.hour), sg = c.createLinearGradient(0, 0, 0, top);
+    sg.addColorStop(0, s1); sg.addColorStop(1, s2); c.fillStyle = sg; c.fillRect(0, 0, W, top);
+    for (let x = -40, i = 0; x < W; i++) {
+      const bw = 60 + (i * 37) % 70, bh = 50 + (i * 53) % 120;
+      Draw.box(c, x, top - 30 - bh, bw, bh, i % 2 ? 'rgba(70,85,110,.5)' : 'rgba(95,110,135,.45)');
+      for (let wy = top - 22 - bh; wy < top - 40; wy += 18) for (let wx = x + 8; wx < x + bw - 10; wx += 16) Draw.box(c, wx, wy, 6, 8, 'rgba(255,240,200,.18)');
+      x += bw + 8;
+    }
+    Draw.box(c, 0, top - 30, W, 30, wall.color);
+    Draw.box(c, 0, top - 34, W, 6, wall.trim || '#8a8f94');
+  } else if (wall.bricks) {
     // cihlová fasáda (venkovní lokace)
     c.fillStyle = 'rgba(0,0,0,0.16)';
     for (let y = 0, row = 0; y < top; y += 20, row++) {
@@ -1692,7 +1767,7 @@ function drawRoom(c, room) {
     Draw.box(c, 0, top - 100, W, 6, Draw.shade(wall.wainscot, -0.2));
   }
   // strop + světla (venku obloha)
-  if (room.outdoor) {
+  if (wall.sky) { /* střecha: obloha je přes celou zeď */ } else if (room.outdoor) {
     const [s1, s2] = Draw.sky(api.hour);
     const sg = c.createLinearGradient(0, 0, 0, 60);
     sg.addColorStop(0, s1); sg.addColorStop(1, s2);
@@ -1746,6 +1821,9 @@ function drawObj(c, o, t, glow) {
 function drawActor(c, a, t, glow) {
   if (glow) { c.save(); c.shadowColor = Rage.on ? 'rgba(255,60,30,0.95)' : 'rgba(255,214,90,0.95)'; c.shadowBlur = 14; }
   // rage mód: místo hráče svalnatý ďábel, ze kterého jde pára
+  // překouřený hráč se motá (náklon kolem nohou a kývání do stran)
+  const sway = a.id === 'player' && !Rage.on && D.playerSway && G.state ? D.playerSway(api) : 0;
+  if (sway) { c.save(); c.translate(a.x + Math.sin(t * 1.7) * 7 * sway, a.y); c.rotate(Math.sin(t * 2.3) * 0.1 * sway); c.translate(-a.x, -a.y); }
   if (a.id === 'player' && Rage.on) Draw.devil(c, a.x, a.y, { scale: a.scale(), facing: a.facing, walk: a.walk, moving: a.moving, talking: a.talkT > 0 || G.mode === 'rage', time: t });
   else Draw.person(c, a.look, a.x, a.y, {
     scale: a.scale(), facing: a.facing, walk: a.walk, moving: a.moving, talking: a.talkT > 0, time: t, seed: a.seed,
@@ -1755,6 +1833,7 @@ function drawActor(c, a, t, glow) {
     // uklízečka vytírá, když stojí na místě (při rozhovoru přestane)
     mopping: !!a.def && !!a.def.mop && !a.moving && !a.sit && !a.paused && a.talkT <= 0 && a.room !== 'uklid',
   });
+  if (sway) c.restore();
   if (glow) c.restore();
 }
 
@@ -1813,11 +1892,13 @@ function render() {
   if (G.cam.y > 0.5) { c.fillStyle = '#0e1116'; c.fillRect(G.cam.x, VIEW_H, VIEW_W, G.cam.y + 2); }
   drawRoom(c, room);
   const hv = G.hover;
+  // pohyblivé objekty (psi, robotické krávy): poloha na tento snímek → o.pose, o.vx, o.vy
+  for (const o of room.objects) if (o.P.pos && !isHidden(o)) { const p = o.P.pos(o, t, api); o.pose = p; o.vx = p.x; o.vy = p.y; }
   for (const o of room.objects) if (o.wall && !isHidden(o)) drawObj(c, o, t, hv && hv.ref === o);
   for (const o of room.objects) if (!o.wall && o.P.under && !isHidden(o)) drawObj(c, o, t, hv && hv.ref === o); // věci na podlaze
 
   const list = [];
-  for (const o of room.objects) if (!o.wall && !o.P.under && !isHidden(o)) list.push({ y: o.y, o });
+  for (const o of room.objects) if (!o.wall && !o.P.under && !isHidden(o)) list.push({ y: o.vy ?? o.y, o });
   const actors = [G.player, ...npcsInRoom()];
   for (const a of actors) list.push({ y: a.y, a });
   list.sort((p, q) => p.y - q.y);
@@ -1932,11 +2013,11 @@ function renderConsole() {
     <h4>Zkratky</h4>
     <div class="dev-btns">
       <button data-dev="time30">+30 min</button><button data-dev="time60">+1 h</button>
-      <button data-dev="energy">⚡ 100</button><button data-dev="stress">😌 Stres 0</button>
+      <button data-dev="energy">⚡ 100</button><button data-dev="stress">😌 Vztek 0</button>
     </div>
     <div class="dev-row"><select id="dev-room">${Object.values(Rooms).map((r) => `<option value="${r.id}"${r.id === G.room.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><button data-dev="tp">Teleport</button></div>
     <div class="dev-row"><select id="dev-perk">${Object.entries(D.perks).map(([id, p]) => `<option value="${id}">${esc(p.icon + ' ' + p.name)}</option>`).join('')}</select><button data-dev="perk">Dát perk</button></div>
-    <div class="dev-row"><select id="dev-item">${Object.entries(D.items).map(([id, it]) => `<option value="${id}">${esc(it.icon + ' ' + it.name)}</option>`).join('')}</select><button data-dev="item">Dát předmět</button></div>`;
+    <div class="dev-row"><select id="dev-item">${Object.entries(D.items).map(([id, it]) => `<option value="${id}">${esc(it.icon + ' ' + U.val(it.name, api))}</option>`).join('')}</select><button data-dev="item">Dát předmět</button></div>`;
 }
 
 function devAction(a) {
