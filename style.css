@@ -212,6 +212,35 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 .lift-floor.locked { opacity: .55; }
 .lift-floor.locked .lift-btn { background: radial-gradient(circle at 35% 30%, #d9d9d9, #8a8f96 70%); font-size: 18px; }
 .dk-alert p { font-size: 16px; margin: 18px 16px 6px; }
+/* čtečka PDF (manuál ke kravě na terminálu ve skladu) */
+.dk-pdf-bar { display: flex; gap: 16px; align-items: center; font-size: 13px; color: #44505c; }
+.dk-pdf-bar .dk-spacer { flex: 1; }
+.dk-pdf-view { flex: 1; overflow-y: auto; background: #6b737b; padding: 18px 0 24px; }
+.pdf-page { position: relative; width: min(560px, 92%); margin: 0 auto 18px; padding: 34px 40px 46px; background: #fff; color: #222; box-shadow: 0 4px 14px rgba(0,0,0,.45); font: 14px/1.65 "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "SimSun", sans-serif; min-height: 640px; box-sizing: border-box; }
+.pdf-page h2 { font-size: 20px; margin: 0 0 12px; padding-bottom: 6px; border-bottom: 3px solid #c0392b; }
+.pdf-page h3 { font-size: 15px; margin: 14px 0 4px; }
+.pdf-page p { margin: 6px 0; }
+.pdf-page ul, .pdf-page ol { margin: 6px 0; padding-left: 22px; }
+.pdf-head { position: absolute; top: 12px; left: 40px; right: 40px; display: flex; justify-content: space-between; font-size: 10px; color: #888; border-bottom: 1px solid #ddd; padding-bottom: 3px; }
+.pdf-foot { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; font-size: 11px; color: #888; }
+.pdf-cover { text-align: center; padding-top: 30px; }
+.pdf-logo { font: 800 15px/1 sans-serif; letter-spacing: 4px; color: #c0392b; }
+.pdf-big { font-size: 34px; font-weight: 800; margin: 26px 0 6px; }
+.pdf-sub { font-size: 16px; color: #555; margin-bottom: 18px; }
+.pdf-small { font-size: 11px; color: #666; margin: 4px 0; }
+.pdf-fig { display: block; width: 78%; margin: 12px auto; }
+.pdf-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+.pdf-table th, .pdf-table td { border: 1px solid #aaa; padding: 4px 7px; text-align: left; vertical-align: top; }
+.pdf-table th { background: #eee; }
+.pdf-table tr.hl td { font-weight: 700; }
+.pdf-warn { border: 2px solid #e0a800; background: #fff8dc; padding: 8px 12px; margin: 10px 0; }
+.pdf-danger { border: 2px solid #c0392b; background: #fdecea; padding: 8px 12px; margin: 10px 0; font-weight: 700; }
+.pdf-toc { list-style: none; padding: 0 !important; }
+.pdf-toc li { display: flex; gap: 6px; }
+.pdf-toc li span { flex: 1; border-bottom: 1px dotted #999; transform: translateY(-5px); }
+.pdf-legal { font-size: 10.5px; line-height: 1.5; color: #444; text-align: justify; }
+.pdf-stamp { position: absolute; top: 120px; right: 34px; transform: rotate(-14deg); border: 4px double #c0392b; color: #c0392b; font-size: 26px; font-weight: 800; padding: 4px 14px; opacity: .8; letter-spacing: 4px; }
+.pdf-qr { display: block; width: 110px; margin: 14px auto 4px; }
 .dk-alert .dk-btn { width: auto; align-self: flex-end; margin: 10px 16px 0; padding: 8px 28px; }
 
 /* =====================================================================
@@ -390,6 +419,11 @@ input[type=range] { width: 170px; accent-color: #f2c14e; }
 .compact .inv-arrow { height: 54px; width: 40px; }
 
 #detail { z-index: 6; }
+#milk { z-index: 6; }
+.milk-panel { display: flex; flex-direction: column; width: min(96vw, 160vh); max-height: 96%; background: #11151c; border: 1px solid rgba(255,255,255,.15); border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.6); overflow: hidden; }
+#milk-canvas { display: block; width: 100%; height: auto; min-height: 0; aspect-ratio: 16 / 9; background: #5b636b; cursor: pointer; touch-action: manipulation; }
+.milk-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; color: #e8edf2; font-size: 15px; }
+.milk-bar .btn { white-space: nowrap; }
 .detail-panel { position: relative; height: 94%; max-width: 94%; display: flex; flex-direction: column; background: #11151c; border: 1px solid rgba(255,255,255,.15); border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.6); overflow: hidden; }
 .detail-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 10px 8px 16px; background: rgba(255,255,255,.06); }
 .detail-x { width: 44px; height: 40px; border-radius: 10px; border: 0; background: #c0392b; color: #fff; font-size: 20px; cursor: pointer; }

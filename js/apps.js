@@ -50,12 +50,12 @@ const Rel = {
 //  POČÍTAČ – monitor přes celou obrazovku
 // ---------------------------------------------------------------------
 const Desk = {
-  id: null, pc: null, obj: null, logged: false, win: null, folder: 'inbox', sel: -1, msg: '', compose: null, alert: null,
+  id: null, pc: null, obj: null, logged: false, win: null, folder: 'inbox', sel: -1, msg: '', compose: null, alert: null, pdf: null,
   open(id, obj) {
     const pc = D.pcs[id];
     if (!pc) { console.warn('Neznámý počítač', id); return; }
     this.user = U.val(pc.user, api) || 'Uživatel';
-    Object.assign(this, { id, pc, obj, logged: !!G.state.flags['login_' + id], win: null, folder: 'inbox', sel: -1, msg: '', compose: null, alert: null, menu: false, _clk: null });
+    Object.assign(this, { id, pc, obj, logged: !!G.state.flags['login_' + id], win: null, folder: 'inbox', sel: -1, msg: '', compose: null, alert: null, pdf: null, menu: false, _clk: null });
     if (pc.onOpen) pc.onOpen(api);
     G.mode = 'desktop';
     G.player.stop();
@@ -72,8 +72,8 @@ const Desk = {
     if (G.mode === 'desktop') { G.mode = 'play'; saveGame(true); }
   },
   list(key) { return U.val(this.pc[key], api) || []; },
-  /** Esc: nejdřív zavře nabídku Start, pak odejde od počítače. */
-  escape() { if (this.menu) { this.menu = false; this.render(); } else this.close(); },
+  /** Esc: nejdřív zavře nabídku Start, pak otevřené PDF, pak odejde od počítače. */
+  escape() { if (this.menu) { this.menu = false; this.render(); } else if (this.win === 'pdf') this.act('winclose'); else this.close(); },
   /** Hodiny vpravo dole – herní čas běží i u počítače. */
   clockHtml() { return `<b>${api.timeStr}</b><small>${esc(api.dayName || '')}</small>`; },
   /** Aktualizace (pc.screen === 'update'): flag upd_<id> = čas spuštění (Date.now); za UPDATE_MS doběhne na 99 % a zasekne se. */
@@ -153,7 +153,7 @@ const Desk = {
       ${this.menu ? this.startMenu(icons) : ''}
       <div class="dk-taskbar">
         <button class="dk-start${this.menu ? ' on' : ''}" data-dk="start"><i class="dk-logo"></i>Start</button>
-        <span class="dk-task">${this.win ? esc({ outlook: 'Outlook', files: U.val(pc.filesLabel, api) || 'Dokumenty', trash: 'Koš' }[this.win]) : ''}</span>
+        <span class="dk-task">${this.win ? esc({ outlook: 'Outlook', files: U.val(pc.filesLabel, api) || 'Dokumenty', trash: 'Koš', pdf: this.pdf ? this.pdf.title : '' }[this.win]) : ''}</span>
         <span class="dk-spacer"></span>
         <span class="dk-who">${esc(this.user || '')}</span>
         <button class="dk-tb" data-dk="close" title="Odejít od počítače (Esc)">⏏</button>
@@ -189,6 +189,7 @@ const Desk = {
       <div class="dk-walk"><span>💃</span><span>👙</span><span>💃</span></div></div>`;
   },
   window() {
+    if (this.win === 'pdf') return this.pdfWin();
     if (this.win === 'outlook') {
       const mails = this.list(this.folder === 'inbox' ? 'inbox' : 'sent');
       const m = mails[this.sel];
@@ -212,6 +213,15 @@ const Desk = {
         <div class="dk-mails">${items.map((x, i) => `<button class="dk-mail ${i === this.sel ? 'on' : ''}" data-dk="mail" data-k="${i}"><b>${x.icon || '📄'} ${esc(x.name)}</b><small>${esc(x.info || '')}</small></button>`).join('') || `<div class="dk-empty">${this.win === 'trash' ? 'Koš je prázdný. Podezřele prázdný.' : 'Složka je prázdná.'}</div>`}</div>
         <div class="dk-read">${f ? `<h4>${esc(f.name)}</h4><p>${esc(U.val(f.body, api) || '').replace(/\n/g, '<br>')}</p>` : '<div class="dk-empty">Vyberte soubor.</div>'}</div>
       </div></div>`;
+  },
+  /** Čtečka PDF: stránky (HTML z dat) pod sebou na šedém pozadí, lišta s počtem stran a tlačítkem Tisk (když má PDF print). */
+  pdfWin() {
+    const p = this.pdf || { title: '', pages: [] }, n = p.pages.length;
+    return `<div class="dk-win dk-pdf">
+      <div class="dk-title"><span>📕 ${esc(p.title)} – ${esc(p.app || 'PDF Čtečka 6.0 (zkušební verze)')}</span><button data-dk="winclose">✕</button></div>
+      <div class="dk-toolbar dk-pdf-bar"><span>📄 ${n} ${n >= 5 ? 'stran' : 'strany'}</span><span>🔍 100 %</span><span class="dk-spacer"></span>${p.print ? '<button class="dk-btn small" data-dk="pdfprint">🖨 Tisk</button>' : ''}</div>
+      <div class="dk-pdf-view">${p.pages.map((pg, i) => `<div class="pdf-page">${pg}<div class="pdf-foot">— ${i + 1} / ${n} —</div></div>`).join('')}</div>
+    </div>`;
   },
   /** Příloha e-mailu (D.attachments[id]): tlačítko, případně zámek „v karanténě“. */
   attHtml(id) {
@@ -256,6 +266,8 @@ const Desk = {
           if (x.dialog) { const obj = this.obj; this.close(); Dialog.start(x.dialog[0], obj, x.dialog[1]); return; }
           // okno se zprávou: { title, text, then(g), close } – close zavře monitor dřív, než se zavolá then
           if (x.alert) { this.alert = U.val(x.alert, api); break; }
+          // čtečka PDF: { title, pages: [html], onOpen(g), note (okno se zprávou po zavření), print(g) → okno se zprávou }
+          if (x.pdf) { this.pdf = U.val(x.pdf, api); this.win = 'pdf'; if (this.pdf.onOpen) this.pdf.onOpen(api); break; }
           if (x.do) x.do(api);
           break;
         }
@@ -269,7 +281,13 @@ const Desk = {
         if (a && a.then) a.then(api);
         break;
       }
-      case 'winclose': this.win = null; break;
+      case 'winclose': {
+        const p = this.win === 'pdf' ? this.pdf : null;
+        this.win = null; this.pdf = null;
+        if (p && p.note) this.alert = U.val(p.note, api);
+        break;
+      }
+      case 'pdfprint': if (this.pdf && this.pdf.print) this.alert = this.pdf.print(api); break;
       case 'folder': this.folder = k; this.sel = -1; break;
       // onRead(g) může vrátit { title, text } – zobrazí se jako okno se zprávou
       case 'mail': this.sel = +k; { const it = this.list(this.win === 'outlook' ? (this.folder === 'inbox' ? 'inbox' : 'sent') : this.win)[this.sel]; const r = it && it.onRead ? it.onRead(api) : null; if (r && r.text) this.alert = r; } break;
@@ -317,6 +335,162 @@ const Detail = {
   views: {
     // plakát z Frantova šuplíku (img/plakat_arnold.jpg): kulturista, červenou fixou zakroužkovaný biceps a „(biceps)“ = heslo
     arnold: () => `<img src="img/plakat_arnold.jpg" class="poster-svg" alt="Plakát Adolf Schwarznegr: kulturista, biceps zakroužkovaný červenou fixou s nápisem (biceps)" draggable="false">`,
+  },
+};
+
+
+// ---------------------------------------------------------------------
+//  MINIHRA: DOJENÍ POROUCHANÉ KRÁVY (hlavní quest 4)
+//  Kráva z boku, ze břicha vyjíždějí a zajíždějí 4 elektronická vemena. Klik na vysunuté vemeno přisaje pumpu.
+//  Pumpování (klik na pumpu, tlačítko nebo mezerník) zvedá tlak, tlak sám klesá. Ručička musí 5 s držet v zeleném.
+//  Malý tlak = přísavka odpadne, přetlak = vemeno zajede. Po 4 vemenech je kráva klidná. Dojí se nafta.
+// ---------------------------------------------------------------------
+const Milk = {
+  W: 960, H: 540, GREEN: [55, 80], LOW: 18, MAX: 100, HOLD: 5,
+  TEATS: [400, 446, 492, 538], BELLY: 338,
+  open(onDone) {
+    this.onDone = onDone;
+    Object.assign(this, { att: -1, p: 0, hold: 0, grace: 0, pumpA: 0, msg: '', msgT: 0, won: 0, t: 0, last: 0, flow: 0, fuel: 0 });
+    this.u = this.TEATS.map((x, i) => ({ x, ext: 0, out: i % 2 === 0, timer: 0.4 + i * 0.5, done: false, back: 0 }));
+    G.mode = 'milk'; G.player.stop(); G.bubbles.clear();
+    $('milk').classList.remove('hidden');
+    this.cv = $('milk-canvas'); this.c = this.cv.getContext('2d');
+    this.cv.onpointerdown = (e) => this.click(e);
+    $('milk-pump').onclick = () => this.pump();
+    this.help('Klikni na vysunuté vemeno a přisaj na něj pumpu.');
+    this.raf = requestAnimationFrame((ts) => this.frame(ts));
+  },
+  close(won) {
+    cancelAnimationFrame(this.raf);
+    $('milk').classList.add('hidden');
+    if (G.mode === 'milk') G.mode = 'play';
+    if (won && this.onDone) this.onDone(api);
+    else if (!won) UI.toast('Dojení přerušeno. Kráva řádí dál.');
+  },
+  help(t) { const e = $('milk-help'); if (e) e.textContent = t; },
+  say(t) { this.msg = t; this.msgT = 2.2; },
+  pump() {
+    if (G.mode !== 'milk' || this.won) return;
+    this.pumpA = 1; Sound.sfx('liftButton');
+    if (this.att >= 0) this.p += 12;
+    else this.say('Pumpa pumpuje naprázdno. Nejdřív ji přisaj na vemeno.');
+  },
+  click(e) {
+    const r = this.cv.getBoundingClientRect(), x = (e.clientX - r.left) * this.W / r.width, y = (e.clientY - r.top) * this.H / r.height;
+    if (x > 60 && x < 200 && y > 300 && y < 500) return this.pump();
+    if (this.won || this.att >= 0) return;
+    const i = this.u.findIndex((q) => !q.done && Math.abs(x - q.x) < 20 && y > this.BELLY - 6 && y < this.BELLY + 14 + 70 * q.ext);
+    if (i < 0) return;
+    if (this.u[i].ext < 0.7) { this.say('Vemeno zajelo dřív, než jsi ho chytil.'); return; }
+    this.att = i; this.p = 14; this.hold = 0; this.grace = 1.6;
+    Sound.sfx('pickup');
+    this.help('Pumpuj (klik na pumpu, tlačítko nebo mezerník) a drž ručičku v zeleném 5 sekund.');
+  },
+  drop(text, back) {
+    const q = this.u[this.att];
+    if (back) { q.back = 2.5; q.out = false; }
+    this.att = -1; this.hold = 0; this.say(text); Sound.sfx('scanFail');
+    this.help('Klikni na vysunuté vemeno a přisaj na něj pumpu.');
+  },
+  frame(ts) {
+    if (G.mode !== 'milk') return;
+    const dt = Math.min(0.05, this.last ? (ts - this.last) / 1000 : 0.016); this.last = ts; this.t += dt;
+    this.step(dt); this.draw();
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+  },
+  step(dt) {
+    this.pumpA = Math.max(0, this.pumpA - dt * 5); this.msgT = Math.max(0, this.msgT - dt);
+    this.u.forEach((q, i) => {
+      if (q.done) { q.ext += (0 - q.ext) * Math.min(1, dt * 6); return; }
+      if (i === this.att) { q.ext += (1 - q.ext) * Math.min(1, dt * 8); return; }
+      q.back = Math.max(0, q.back - dt); q.timer -= dt;
+      if (q.timer <= 0 && !q.back) { q.out = !q.out; q.timer = q.out ? 1.3 + Math.random() * 1.2 : 0.7 + Math.random() * 1.1; }
+      q.ext += ((q.out && !q.back ? 1 : 0) - q.ext) * Math.min(1, dt * 6);
+    });
+    this.flow = 0;
+    if (this.won) { this.won += dt; if (this.won > 2.6) this.close(true); return; }
+    if (this.att < 0) { this.p = Math.max(0, this.p - dt * 40); return; }
+    this.grace -= dt;
+    this.p -= (15 + Math.sin(this.t * 2.3) * 6) * dt;
+    if (this.p > this.MAX) return this.drop('Přetlak! Vemeno zajelo zpátky do krávy.', true);
+    if (this.p < this.LOW && this.grace <= 0) return this.drop('Tlak klesl. Přísavka odpadla.');
+    this.p = Math.max(0, this.p);
+    const green = this.p >= this.GREEN[0] && this.p <= this.GREEN[1];
+    this.hold = green ? this.hold + dt / this.HOLD : Math.max(0, this.hold - dt / (this.HOLD * 2));
+    if (green) { this.flow = 1; this.fuel = Math.min(1, this.fuel + dt / (this.HOLD * 4)); }
+    if (this.hold >= 1) {
+      this.u[this.att].done = true; this.att = -1; this.hold = 0;
+      const n = this.u.filter((q) => q.done).length;
+      Sound.sfx('scanOk');
+      if (n >= 4) { this.won = 0.001; this.say('Kráva se uklidnila. Dojí naftu. Plný kanystr.'); this.help('Hotovo.'); }
+      else { this.say(`Vemeno vydojeno ✔ (${n}/4)`); this.help('Klikni na další vysunuté vemeno.'); }
+    }
+  },
+  draw() {
+    const c = this.c, { W, H } = this, { box, ell, circ, line, text } = Draw, t = this.t, calm = this.won > 0;
+    c.clearRect(0, 0, W, H);
+    // sklad: zeď, regál v pozadí, betonová podlaha
+    box(c, 0, 0, W, 380, '#5b636b'); box(c, 0, 380, W, H - 380, '#8a8f94');
+    for (let i = 0; i < 6; i++) box(c, 20 + i * 160, 60, 8, 320, '#e67e22');
+    for (let s = 0; s < 3; s++) box(c, 20, 120 + s * 90, W - 40, 8, '#d35400');
+    for (let i = 0; i < 10; i++) box(c, 40 + i * 92, 80 + (i % 3) * 90, 60, 38, '#b08850', 3);
+    box(c, 0, 376, W, 6, '#3d4247');
+    // kráva z boku
+    const sh = calm ? 0 : Math.sin(t * 31) * 2.5, cx = sh;
+    ell(c, 460 + cx, 448, 300, 16, 'rgba(0,0,0,.25)');
+    for (const lx of [270, 340, 580, 650]) box(c, lx - 13 + cx, 320, 26, 102, '#aab2b9', 4);
+    box(c, 230 + cx, 418, 160, 26, '#4a4f55', 13); box(c, 540 + cx, 418, 160, 26, '#4a4f55', 13);
+    box(c, 220 + cx, 150, 480, 185, '#fbfbfb', 44); c.strokeStyle = '#2b2b2b'; c.lineWidth = 3; c.beginPath(); c.roundRect(220 + cx, 150, 480, 185, 44); c.stroke();
+    c.fillStyle = '#222'; c.beginPath(); c.ellipse(300 + cx, 210, 48, 30, 0.3, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(600 + cx, 260, 56, 34, -0.2, 0, Math.PI * 2); c.fill();
+    text(c, 'KRÁVA-2', 460 + cx, 190, 22, '#2b2b2b', 'center', 800); text(c, 'Blostl Dynamics', 460 + cx, 214, 12, '#7f8c8d', 'center', 700);
+    line(c, 260 + cx, 150, 260 + cx, 100, '#2b2b2b', 3); circ(c, 260 + cx, 96, 7, calm ? '#2ecc71' : (Math.floor(t * 6) % 2 ? '#e74c3c' : '#7b1d14'));
+    c.strokeStyle = '#2b2b2b'; c.lineWidth = 4; c.beginPath(); c.moveTo(222 + cx, 200); c.quadraticCurveTo(170 + cx, 230, 186 + cx, 300); c.stroke(); box(c, 178 + cx, 298, 16, 12, '#888', 2);
+    box(c, 690 + cx, 110, 130, 110, '#fbfbfb', 26); c.strokeStyle = '#2b2b2b'; c.lineWidth = 3; c.beginPath(); c.roundRect(690 + cx, 110, 130, 110, 26); c.stroke();
+    line(c, 712 + cx, 112, 700 + cx, 80, '#2b2b2b', 6); line(c, 796 + cx, 112, 808 + cx, 80, '#2b2b2b', 6);
+    circ(c, 776 + cx, 150, 10, calm ? '#2ecc71' : (Math.floor(t * 8) % 2 ? '#ff3b2f' : '#ffb3ad'));
+    box(c, 788 + cx, 176, 30, 28, '#f4b6c2', 8); circ(c, 798 + cx, 190, 3, '#7a3e4a'); circ(c, 810 + cx, 190, 3, '#7a3e4a');
+    if (!calm) for (let i = 0; i < 3; i++) { const k = (t * 1.5 + i / 3) % 1; text(c, '!', 840 + cx + i * 10, 120 - k * 30, 18, `rgba(231,76,60,${1 - k})`, 'center', 900); }
+    // poklop s vemeny
+    box(c, 370 + cx, this.BELLY - 12, 200, 14, '#3d4247', 5);
+    this.u.forEach((q, i) => {
+      const x = q.x + cx, len = 70 * q.ext, top = this.BELLY;
+      if (len > 2) {
+        box(c, x - 10, top, 20, len, '#c9d1d8', 6);
+        for (let k = 12; k < len - 6; k += 12) line(c, x - 10, top + k, x + 10, top + k, '#9aa3ad', 1.5);
+        ell(c, x, top + len, 11, 9, '#f4b6c2');
+      }
+      circ(c, x, top - 5, 4, q.done ? '#2ecc71' : i === this.att ? '#3498db' : '#e74c3c');
+    });
+    // pumpa vlevo dole a hadice k přisátému vemenu a do kanystru
+    const px = 130, py = 470, pa = this.pumpA;
+    if (this.att >= 0) {
+      const q = this.u[this.att], tx = q.x + cx, ty = this.BELLY + 70 * q.ext;
+      box(c, tx - 13, ty - 4, 26, 18, '#2b2b2b', 6);
+      c.strokeStyle = '#2b2b2b'; c.lineWidth = 6; c.beginPath(); c.moveTo(px + 22, py - 110); c.bezierCurveTo(px + 120, py - 40, tx - 80, ty + 120, tx, ty + 14); c.stroke();
+      c.strokeStyle = this.flow ? '#d9a521' : '#555'; c.lineWidth = 6; c.beginPath(); c.moveTo(tx, ty + 14); c.bezierCurveTo(tx + 60, ty + 140, 760, 500, 830, 410); c.stroke();
+      if (this.flow) for (let i = 0; i < 6; i++) { const k = (t * 0.8 + i / 6) % 1; const bx = tx + (830 - tx) * k, by = ty + 14 + (410 - ty - 14) * k + Math.sin(k * Math.PI) * 70; circ(c, bx, by, 4, '#f1c40f'); }
+    }
+    box(c, px - 26, py - 120, 52, 120, '#c0392b', 8); box(c, px - 26, py - 120, 52, 10, '#922b21', 4);
+    const rod = 40 - pa * 30; line(c, px, py - 120, px, py - 120 - rod, '#9aa3ad', 6); box(c, px - 36, py - 128 - rod, 72, 12, '#2b2b2b', 5);
+    text(c, 'PUMPA', px, py - 60, 12, '#fff', 'center', 800); text(c, '(klik)', px, py - 44, 10, 'rgba(255,255,255,.75)', 'center', 700);
+    // kanystr s naftou
+    const fx = 800, fy = 400;
+    box(c, fx, fy, 110, 100, '#27ae60', 10); box(c, fx + 6, fy + 6 + 88 * (1 - this.fuel), 98, 88 * this.fuel, '#d9a521', 6);
+    box(c, fx + 20, fy - 16, 26, 18, '#1e8449', 4); box(c, fx + 62, fy - 12, 34, 10, '#1e8449', 4);
+    text(c, 'NAFTA', fx + 55, fy + 50, 16, '#fff', 'center', 900);
+    // tlakoměr
+    const gx = 120, gy = 150, R = 80, ang = (v) => Math.PI + (Math.max(0, Math.min(110, v)) / 110) * Math.PI;
+    circ(c, gx, gy, R + 12, '#2b2f33'); circ(c, gx, gy, R + 6, '#ecf0f1');
+    const zone = (a, b, col) => { c.strokeStyle = col; c.lineWidth = 14; c.beginPath(); c.arc(gx, gy, R - 6, ang(a), ang(b)); c.stroke(); };
+    zone(0, this.LOW, '#e74c3c'); zone(this.LOW, this.GREEN[0], '#f1c40f'); zone(this.GREEN[0], this.GREEN[1], '#2ecc71'); zone(this.GREEN[1], 95, '#f1c40f'); zone(95, 110, '#e74c3c');
+    const na = ang(this.p); line(c, gx, gy, gx + Math.cos(na) * (R - 10), gy + Math.sin(na) * (R - 10), '#2b2b2b', 4); circ(c, gx, gy, 7, '#2b2b2b');
+    text(c, 'TLAK', gx, gy + 30, 14, '#2b2b2b', 'center', 800);
+    // dojení: vemena a postup
+    const done = this.u.filter((q) => q.done).length;
+    box(c, W / 2 - 190, 14, 380, 54, 'rgba(0,0,0,.55)', 10);
+    text(c, `Vemena: ${'✔'.repeat(done)}${'○'.repeat(4 - done)}`, W / 2, 32, 16, '#fff', 'center', 800);
+    box(c, W / 2 - 150, 46, 300, 12, 'rgba(255,255,255,.2)', 6); box(c, W / 2 - 150, 46, 300 * Math.min(1, this.hold), 12, '#2ecc71', 6);
+    if (this.msgT > 0) { const a = Math.min(1, this.msgT * 2); box(c, W / 2 - 230, 84, 460, 34, `rgba(20,24,30,${0.8 * a})`, 10); text(c, this.msg, W / 2, 101, 15, `rgba(255,255,255,${a})`, 'center', 700); }
   },
 };
 

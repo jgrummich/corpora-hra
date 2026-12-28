@@ -87,7 +87,8 @@ Budova má osm podlaží propojených **výtahem**. Po kliknutí na výtah se ob
 ```
 STŘECHA    Heliport s nádrží ── plošina umývačů oken (dolů do servisní uličky); prosklené dveře do ředitelny (zamčeno)
 6. PATRO   Marketing (výtah), dog friendly open space                         MARKETING
-5. PATRO   Předsíň ředitele (výtah) ── Kancelář ředitele ── (sklo) heliport    VEDENÍ
+5. PATRO   Board ── Předsíň ředitele (výtah) ── Kancelář ředitele ── (sklo) heliport    VEDENÍ
+           (palácové dveře BOARD MEMBERS vlevo od výtahu, otevřou se v hlavním questu 4)
 4. PATRO   Účtárna (výtah)                                                    ÚČTÁRNA
 3. PATRO   Místnost pohody ── Chodba (výtah) ══ sklo ══ Zasedací místnost      PORADY
 2. PATRO   Front office (výtah) ── Kukaň vedoucího                             FRONT OFFICE
@@ -132,6 +133,7 @@ Venkovní plocha s cihlovou zdí, oblohou a cedulí „KUŘÁCKÁ ZÓNA“ („D
 
 **Sklad a logistika** (rampa z kuřárny, otevře se s hlavním questem 4)
 Automatizovaný sklad: šedé zdi, betonová podlaha, žlutá bezpečnostní čára a z lidí jen manažer skladu („Sklad. Lidi žádní. Teda… jeden. A ten kouří.“). Lidskou obsluhu zrušila optimalizace, zůstal jen pan Bedna. A cedule.
+- *Skladník Rambo* (svaly, čelenka, tílko) a *terminál skladu* (heslo „bedna“) s čínským manuálem ke kravám (viz hlavní quest 4).
 - *Stůl manažera skladu* hned u vrat: výdejky, dodací listy, popelník z víčka od barelu a monitor s kamerami (na jedné kráva honí krávu). Za stolem stojí a kouří **Emil Bedna** (7:00–16:00, viz hlavní quest 4).
 - *Robotické krávy* (KRÁVA-1 až 3 od Blostl Dynamics, s kravími skvrnami). Teď je **KRÁVA-2** porouchaná: bliká rudě, jiskří, běhá sem a tam a vrhá se po ostatních. **KRÁVA-1** a **KRÁVA-3** se krčí u regálů a couvají, kdykoli se přiblíží. Po opravě (pokračování questu 4) se vrátí normální provoz: krávy nosí balíky a přešlapují, KRÁVA-1 občas vrazí do bočního regálu C1 (regál se otřese) a KRÁVA-2 občas zakopne, překulí se na záda a zase se zvedne. Popisky krav se mění podle toho, co zrovna dělají.
 - *Regály* A1 (krabice PREMIUM), A2, B1, B2 a boční C1, *nabíjecí stanice* („nabíjejí se šest hodin, pracují čtyřicet minut“), palety s krabicemi PREMIUM a EXPRES.
@@ -231,10 +233,23 @@ Karta sem hráče nepustí, dokud mu patro neodblokuje někdo, kdo ví, kde úč
 ### 5. patro – vedení společnosti
 
 **Předsíň ředitele**
-Výtah ústí rovnou do předsíně. Vlevo je výtah, uprostřed stůl asistentky Venduly, dřevěná šatní skříň a vpravo dveře do ředitelny („ING. VRÁNA“) s kávovarem vedení. V přesčasu (od 16:45) jsou dveře do ředitelny zamčené („Po 16:45 se vedení nezastihne.“).
+Výtah ústí rovnou do předsíně. Úplně vlevo jsou dveře do boardu, vedle nich výtah, uprostřed stůl asistentky Venduly, dřevěná šatní skříň a vpravo dveře do ředitelny („ING. VRÁNA“) s kávovarem vedení. V přesčasu (od 16:45) jsou dveře do ředitelny zamčené („Po 16:45 se vedení nezastihne.“).
 - *Stůl asistentky:* v šuplíku je klíček od její skříně. Prohledat se dá jen, když Vendula není v předsíni.
 - *Skříň asistentky:* dřevěná dvoukřídlá, vlevo od ní stojí lodičky, kabelka a psaníčko. Uvnitř visí oblečky, které firemní dress code nezná, plyšový jednorožec a… to, co chce Kája (pravá podprsenka).
 - *Pohovka pro čekající* s časopisy „Golf Revue“ z roku 2016, zarámované **firemní hodnoty** „SÍLA · DISCIPLÍNA · CÍLEVĚDOMOST · PROFIT“ (někdo připsal tužkou „Lidi?“ a někdo jiný to vygumoval) a ředitelův kalendář (golf, golf, porada o golfu).
+
+- *Dveře BOARD MEMBERS* vlevo od výtahu, honosné jako vchod do maharádžova paláce: mramorový portál se zlatým lomeným obloukem s cípy, kamenná mřížka, přes kterou bliká barevné světlo z večírku, dvoukřídlé dveře s lotosy a mosaznými cvočky, nahoře zlatá kopule, po stranách lucerny a před dveřmi červený koberec. Zamčené („Zevnitř duní hudba a cinkají skleničky.“), dokud hráč v hlavním questu 4 nevyzvedne z tiskárny čínský manuál.
+
+**Board** (vlevo od výtahu v předsíni ředitele; dveře zpátky do předsíně jsou na pravém konci místnosti)
+Kancelář vedení vypadá jako pánský klub. Při prvním vstupu: „Tak tady sedí board. Taneční tyč, bar, kulečník… a na stolku cukr. Hodně cukru.“ Tlumené světlo, z repráků duní basy.
+- *Pódium s taneční tyčí* („prostor pro kreativní prezentace“, inventární číslo 0001) a *reflektory*, jejichž barevné kužely se pomalu kývají.
+- *Bar* s policí lahví a **barmanem Ivem** („Bar je jen pro board. Ty nejsi board. Ale dívat se můžeš.“), *kulečník*, neon „BOARD“, certifikát „EU Diversity Compliance 2026 ✔“ („Všechny podmínky splnila jedna osoba. Board tomu říká efektivita.“).
+- *Skleněný stolek* s bílými čarami a srolovanou bankovkou („Cukr k inovacím.“). Členové boardu k němu chodí a „šňupají“.
+- *Sněžné dělo* se zásobníkem „CUKR“. Připojený pytel s bílým práškem („asi cukr“) už došel. V hlavním questu 4 ho hráč naplní (pytel „cukru“ od Kouřila nebo pytel sypání od Ramba) a v celé kanceláři začne sněžit (viz hlavní quest 4).
+- *Pařba:* ten den sněží „cukr“ přes celou kancelář a dělo chrlí vánici. Členové boardu běhají po kanceláři, chvílemi se plazí po zemi, šňupají a pokřikují („SNĚŽÍ! BONUSY!“, „KPI!!!“, „Disrupce!“).
+- *Ráno po pařbě* (jen ten jeden den): všude „cukr“, svršky, dilda, anální kolíky, vakuové pumpy, strapony a prázdné lahve. Bar i police s lahvemi jsou vypité. Boarďáci spí ve spodním prádle na koberci (Holub s kravatou na holém krku), barman spí u baru s utěrkou přes obličej. Jediná, kdo se baví, je velmi spokojená Vlasta („To byla pařba!“).
+- *Stoly* CFO, CMO, CTO a CSO (zadní řada) a *stůl Vlasty* v levém rohu (Vlasta sedí bokem, zleva): dilda, anální kolíky, bičík a stolní kalendář s fotkami trans modelek. Po překladu manuálu si z něj hráč vezme dojicí zařízení (vakuovou pumpu).
+- Členové boardu z kanceláře nikdy neodcházejí (Sýkorová a Holub jen v pátek na poradu vyššího managementu). Po půlhodinách se přesouvají mezi svým stolem, barem, kulečníkem a stolkem.
 
 **Kancelář ředitele**
 Vpravo jsou **prosklené dveře na heliport** (přes sklo je vidět vrtulník). Ředitel tam nikoho nepustí („Na heliport? Tam nesmí ani asistentka. Ani já, když fouká.“).
@@ -345,8 +360,17 @@ Montérky, knír, pupek. Starý harcovník, který „pracuje tu od dob státní
 ### Ajťák Sam a ajťák Vítek
 Sam dělá „infrastrukturu“, tedy těží bitcoiny („Elektřinu platí firma, teplo má sklep, zisk mám já. Synergie.“). Vítek dělá „botaniku“ ve skříni s fialovým světlem („Jsou citlivé na stres.“). Počítač hráči nespraví ani jeden.
 
-### Vyšší management: Ing. Sýkorová, Mgr. Holub (a Radek Šváb)
-Finanční ředitelka a obchodní ředitel. V budově jsou jen v pátek od devíti na „poradě vyššího managementu“. Chodí na ni i vedoucí IT Radek Šváb, jinak sedí v IT ve sklepě.
+### Board: Ing. Sýkorová (CFO), Mgr. Holub (CSO), Mgr. Pávová (CMO), Ing. Bitner (CTO) a Vlasta
+Sedí v kanceláři boardu v 5. patře a nevycházejí z ní. Sýkorová a Holub chodí jen v pátek od devíti na „poradu vyššího managementu“, kam chodí i vedoucí IT Radek Šváb (jinak sedí v IT ve sklepě). S hráčem se nebaví („Teď ne. Sestavujeme KPIs.“, „Jestli jdete kvůli diverzitě, ta sedí támhle.“).
+
+### Vlasta – ředitelka pro diverzitu a inkluzi
+Asiatka, černá, trans a lesba, „čtyři kvóty v jedné osobě“. O sobě mluví ve středním rodě („Vlasta je to. Pátá kvóta zadarmo.“, „Slíbilo jsem to.“), barman hráče upozorní, ať se nesplete. Firma Vlastu prezentuje jako splnění evropských nařízení o genderové a etnické vyváženosti. Hlasovat nesmí („abych nezkreslilo výsledky“), ale ve výroční zprávě stojí vždycky uprostřed. Nudí se, a tak se jako jediná z boardu s hráčem baví: o své pozici, o absurdních směrnicích (inkluzivní oslovování, školení „Diverzita za 15 minut“, které trvá čtyři hodiny, kvóty na obrázky v PowerPointu) a o svém původu (z Ostravy, máma z Kantonu; v boardu říká, že z Číny, „v prezentacích to zní líp“). Čínský manuál ke kravám přeloží, ale až za „vzrůšo“ (sněžné dělo), a půjčí hráči dojicí zařízení.
+
+### Skladník Rambo
+Jediný skladník, kterého robotizace nepropustila („Přežil jsem. Jako Rambo.“). Svaly, dlouhé vlasy, rudá čelenka a tílko. Ví heslo na terminál skladu. Na tajňačku provozuje „dropshitting“: kupuje shit z Číny a prodává ho s desetinásobnou marží. Hráči dá zadarmo pytel sypání do sněžného děla.
+
+### Barman Ivo
+Stojí za barem v boardu a leští skleničky. Board pije whisky, šampaňské a „cukr“. Poradí hráči, že Vlasta má rádo sněžné dělo a že náplň sežene Kouřil. Ráno po pařbě spí u vypitého baru.
 
 ### Radka Šťastná – happiness manažerka
 Pastelová, neustále usměvavá a povinně pozitivní. Měří štěstí zaměstnanců dotazníkem („kdo ho nevyplní, je nešťastný, a to pak řešíme – dotazníkem“). Nikdo si nepamatuje, kdo ji na páteční poradě vyššího managementu navrhl. Sedí v místnosti pohody ve 3. patře (8:30–17:00, ve 12:00 obědvá v kantýně).
@@ -358,7 +382,7 @@ Stojí za výdejním pultem kantýny v 1. patře (7:30–16:45). Je „baristka�
 Kreativní, veselá a vapuje mango („to je aromaterapie“). Dělá logo, které je kruh, a klient chce, aby byl „víc kulatý“. Prozradí korporátní barvy („dynamická modř a progresivní oranž“). Má ráda fíkus Bohouše.
 
 ### Ing. Kouřil – manažer kontinuity provozu
-Věčný kuřák v kuřárně. Stojí tam celou pracovní dobu, kouří a vyfukuje kroužky. Nikdy nepracuje: „V roce 2009 jsem podal žádost o přidělení agendy. Odpověď zatím nepřišla.“ Ředitel ho chválí za stoprocentní docházku („Nikdy se nezeptal kam.“). Hráči dá zapalovač a dá si s ním cigaretu (vztek −1). Témata rozhovoru se odemykají postupně: každý herní den, kdy s ním hráč mluví, přibude jedno další, a jen když hráč vyslechl to předchozí (pořadí: Vy tu jste pořád? → A kdy pracujete? → Co na to vedení? → Nevadí vám ten kouř? → Kolik jich denně vykouříte? → Co jste dělal, než jste začal hlídat kontinuitu? → Nezkoušel jste někdy přestat?). Od druhého dne přibudou témata podle postupu (report pod ředitelovým jménem, Kalous & syn) a překouřenému hráči poradí. Zapalovač a společná cigareta jsou dostupné vždycky. Občas nabídne panáka (viz Alkohol).
+Věčný kuřák v kuřárně. Stojí tam celou pracovní dobu, kouří a vyfukuje kroužky. Nikdy nepracuje: „V roce 2009 jsem podal žádost o přidělení agendy. Odpověď zatím nepřišla.“ Ředitel ho chválí za stoprocentní docházku („Nikdy se nezeptal kam.“). Hráči dá zapalovač a dá si s ním cigaretu (vztek −1). Témata rozhovoru se odemykají postupně: každý herní den, kdy s ním hráč mluví, přibude jedno další, a jen když hráč vyslechl to předchozí (pořadí: Vy tu jste pořád? → A kdy pracujete? → Co na to vedení? → Nevadí vám ten kouř? → Kolik jich denně vykouříte? → Co jste dělal, než jste začal hlídat kontinuitu? → Nezkoušel jste někdy přestat?). Od druhého dne přibudou témata podle postupu (report pod ředitelovým jménem, Kalous & syn) a překouřenému hráči poradí. Zapalovač a společná cigareta jsou dostupné vždycky. Občas nabídne panáka (viz Alkohol). V hlavním questu 4 sežene za 1 000 Kč pytel „cukru“ do sněžného děla (vyzvednout až další den); levnější alternativu nemá („Tohle je trh, ne odbory.“) a pošle hráče za Rambem.
 
 ### Emil Bedna – manažer skladu
 Stojí za stolem hned u vrat skladu (7:00–16:00) a pořád kouří (krávám to prý nevadí). Nesnáší obchodníky z front office, kteří prodávají zboží, které není na skladě. Na „lidi z boardu“ hraje, že všechno funguje podle procesu. Kuřák. Viz hlavní quest 4.
@@ -481,7 +505,7 @@ Pak vždycky: Kalous bere, je to skoro tisíc licencí PREMIUM a takové množst
 
 **Starší uložené hry:** dokončená stará cigareta (kamarád i uražený Navrátil) se převede na trvalé svolení k bedně. Kdo už poptávku našel postaru, má ve Frantově počítači zaseknutou aktualizaci (bez odpočtu, rovnou 99 %). Přeposlaná příloha ve vlastní poště jde dál otevřít a quest ukončí stejně jako přečtená poptávka. Quest dokončený postaru zůstává dokončený.
 
-### Hlavní quest 4: Skladník (začátek)
+### Hlavní quest 4: Skladník
 
 Vrata rampy v kuřárně jsou do té doby stažená a zamčená na visací zámek („SKLAD – NEPOVOLANÝM VSTUP ZAKÁZÁN. Krávy nekrmit.“). Otevřou se, jakmile Dušan pošle hráče do skladu. Dušan sám neví, kde sklad je („Zeptej se na recepci, já tam nikdy nebyl. Já menežuju. Zeptej se Richarda na frontu – toho jsem tam už několikrát poslal.“). Od té chvíle má Richard Rejčo volbu „Nevíš, kde je logistika?“: „*zasměje se* Logistika? Tam mě Dušan posílá pokaždý, když něco prodám. Zadníma dveřma za recepcí do kuřárny a pak úplně vpravo k rampě. Dole kouří pan Bedna, manažer skladu. Obchodníky moc nemusí. Teda vůbec.“ Dana poradí: zadními dveřmi do kuřárny a úplně vpravo k rampě.
 
@@ -494,7 +518,27 @@ Na otázku „Co jsou vlastně ty licence PREMIUM? Myslel jsem, že jsou digitá
 
 Ve skladu je to vidět: porouchaná **KRÁVA-2** bliká rudě, sypou se z ní jiskry, běhá sem a tam a na koncích dupe a vrhá se po ostatních. **KRÁVA-1** a **KRÁVA-3** se krčí u regálů, třesou se a couvají, kdykoli se přiblíží. Normální provoz (nošení balíků, nárazy do regálu, pády) se vrátí, až bude kráva opravená.
 
-**Otevřený bod:** pokračování (oprava krávy a expedice licencí) se připravuje.
+**Porouchaná kráva.** Když ji hráč prozkoumá: „KRÁVA-2 od Blostl Dynamics. Evidentně pošahaná kráva. Bliká rudě, dupe a vrhá se po ostatních kravách.“
+
+**Skladník Rambo.** Svalnatý skladník s dlouhými vlasy, rudou čelenkou a v tílku (7:00–16:00 ve skladu). Na otázku „Nevíš, co je s tou porouchanou krávou?“: „Nevím, brácho. Já jen nosím, co krávy nedonesou. Ale na terminálu tady ve skladu je manuál ke kravám. Heslo je ‚bedna‘. Jako šéf.“ Dál vtipkuje o robotizaci („Kráva unese dvacet kilo. Já unesu krávu.“).
+
+**Terminál a čínský manuál.** Terminál ve skladu (heslo „bedna“, přihlásit se jde až po Rambově radě) má na ploše *Manual_KRAVA_BD3000.pdf*. Otevře se ve čtečce PDF: dvanáct stran čínštiny s obálkou (kráva je na ní omylem vzhůru nohama), obsahem, bezpečnostními pokyny („Nekrmte krávu pravou trávou“, „Nekuřte u ní“), nákresem krávy s očíslovanými díly, technickými parametry, zapojením (první aktualizace „se zasekne na 99 %, to je normální“), obsluhou, kontrolkami, tabulkou poruch, údržbou, záručními podmínkami s razítkem „保修已过期“ (záruka propadla) a kontakty. Podstatná věta je v tabulce poruch: „如果奶牛卡住或者发疯，必须给它挤奶。“ (Pokud se kráva zasekne nebo zešílí, je nutné ji podojit.) Hráč čínsky neumí: po prvním zavření čtečky „Dvanáct stran čínštiny. Rozumím jen obrázku krávy. A ten je na obálce vzhůru nohama.“ Manuál pošle na jedinou tiskárnu v síti (front office) tlačítko Tisk ve čtečce nebo ikona „Vytisknout manuál“, která po přečtení přibude na ploše. V poště terminálu je automatická odpověď podpory Blostl Dynamics („Kráva je v pořádku. Pokud není, přečtěte si manuál.“), v dokumentech inventura (1 012 licencí PREMIUM na CD, 380 rotopedů „Firma v pohybu“).
+
+**Tiskárna.** Na front office si hráč z tiskárny vyzvedne *Čínský manuál ke kravě* (dvanáct potištěných listů se sponkou, v inventáři jako svazek papírů): „Pořád čínsky, jen teď na papíře. Kdo tu proboha umí čínsky? Vedení se v prezentacích chlubí ‚mezinárodním týmem‘…“ Tím se otevřou dveře **BOARD MEMBERS** v předsíni ředitele.
+
+**Board a Vlasta.** V kanceláři boardu se s hráčem nikdo nebaví („Teď ne. Sestavujeme KPIs.“), jen znuděná **Vlasta**. Když na ni hráč použije manuál, přeloží ho, ale něco za něco: „Je tu hrozná nuda. Zařiď mi nějaký vzrůšo a já ti to přeložím.“ Do té doby manuál odstrčí („Nejdřív vzrůšo, pak čínština.“).
+
+**Sněžné dělo.** Když ho hráč prozkoumá, zjistí, že připojený pytel s bílým práškem (asi cukr) došel. Barman na otázku „Čím by se dala Vlasta pobavit?“ poradí: „Vlasta? To má rádo sněžný dělo. Vlasta je ‚to‘, jo, nesplet se. Náplň by moh sehnat Kouřil z kuřárny.“
+
+**Náplň.** Hráč se zeptá Kouřila na náplň do sněžného děla (volba je dostupná, když Vlasta chce vzrůšo a hráč dělo viděl nebo slyšel radu barmana). Dvě cesty:
+- *Kouřil:* pytel „cukru“ za 1 000 Kč, vyzvednout až další den („Zítra je zítra. Dneska je pořád dneska.“).
+- *Levněji:* na otázku „Nemáte něco levnějšího?“ se Kouřil vysměje a pošle hráče za Rambem. Rambo provozuje na tajňačku dropshitting a dá hráči zadarmo **pytel sypání** (steroidy, kreatin, prášek do pečiva „a něco, co v popisu zboží nebylo“).
+
+**Pařba.** Pytel použitý na sněžné dělo: v celé kanceláři boardu začne sněžit. Boarďáci běhají po kanceláři, plazí se po zemi a šňupají. Vlasta je nadšené a manuál teď přeloží (hráč na Vlastu použije manuál): „Pokud se kráva zasekne nebo zešílí, je nutné ji podojit.“ – „Na stole mám dojicí zařízení. Vakuová pumpa. Vezmi si ji. Mám jich víc.“ Hráč si ze stolu Vlasty vezme **dojicí zařízení**. Ráno po pařbě je board vzhůru nohama (viz Board).
+
+**Dojení (minihra).** Dojicí zařízení použité na porouchanou krávu spustí minihru: kráva z boku, ze břicha vyjíždějí a zajíždějí čtyři elektronická vemena. Klik na vysunuté vemeno přisaje pumpu. Klikání na pumpu (nebo tlačítko „Pumpovat“, mezerník) zvedá tlak, který sám klesá. Ručička tlakoměru musí 5 sekund držet v zeleném pásmu (mimo zelenou postup pomalu klesá). Když tlak klesne moc, přísavka odpadne; při přetlaku vemeno zajede a chvíli nevyjede. Vydojit se musí všechna čtyři vemena. Kráva dojí naftu do kanystru. Esc nebo křížek dojení přeruší (zkusit se dá znovu).
+
+**Konec questu.** Po vydojení se kráva uklidní a ve skladu je zase normální provoz. Rambo poděkuje: „Těch tisíc licencí vyskladníme. Do zítřka jsou u zákazníka.“ Další den začíná hráč se vztekem na nule. **Otevřený bod:** co následuje po questu 4 (hráč nemá další hlavní úkol).
 
 ### Vedlejší quest „Obchodník s deštěm“
 

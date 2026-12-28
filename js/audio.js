@@ -188,6 +188,15 @@ const Sound = (() => {
       };
       L.vol = 0.6;
     },
+    // board – tlumené basy z repráků, hi-hat a cinkání skleniček
+    club: (L, out) => {
+      L.tick = (dt) => {
+        every(L, 'kick', 0.55, 0.6, dt, () => tone(out, { f: 110, f2: 45, slide: 0.12, type: 'sine', d: 0.18, v: 0.2 }));
+        every(L, 'hat', 0.27, 0.3, dt, () => burst(out, { d: 0.03, v: 0.04, f: 7000, q: 1 }));
+        every(L, 'clink', 6, 14, dt, () => tone(out, { f: rnd(2200, 2800), type: 'sine', d: 0.25, v: 0.05 }));
+      };
+      L.vol = 0.45;
+    },
     // servery – vzduch z ventilátorů, pískání, cvakání disků
     servers: (L, out) => {
       L.nodes.push(noiseSrc('pink', filt('highpass', 1200, 0.7, gain(0.14, out))));

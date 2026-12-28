@@ -116,14 +116,15 @@ class Actor {
   constructor(id, def) {
     this.id = id; this.def = def; this.name = def.name; this.look = def.look;
     this.room = def.room; this.x = def.x || 0; this.y = def.y || 0; this.facing = def.facing || 1;
-    this.baseSpeed = def.speed || 150;
+    this.baseSpeed = typeof def.speed === 'number' ? def.speed : 150;
     this.path = []; this.walk = 0; this.moving = false; this.onArrive = null;
     this.talkT = 0; this.paused = false; this.seed = Math.random() * 10; this.schedIdx = -1;
     this.isNpc = id !== 'player';
   }
   get speed() {
     // NPC v místnosti, kterou hráč nevidí, jde rychleji (na plynulosti tam nezáleží, jen aby stihlo rozvrh)
-    if (this.isNpc) return this.baseSpeed * (G.room && this.room === G.room.id ? 1 : HIDDEN_SPEED);
+    // def.speed může být funkce (g, actor) – např. board při pařbě běhá a plazí se
+    if (this.isNpc) return (typeof this.def.speed === 'function' ? this.def.speed(api, this) : this.baseSpeed) * (G.room && this.room === G.room.id ? 1 : HIDDEN_SPEED);
     const run = this.running && D.run ? D.run.mult : 1;
     return this.baseSpeed * Settings.walkSpeed * (D.playerSpeed && G.state ? D.playerSpeed(api) : 1) * run;
   }
@@ -424,6 +425,30 @@ function startNewGame(name) {
   UI.showScreen(null);
   D.onStart && D.onStart(api);
   saveGame(true);
+}
+/**
+ * TESTOVÁNÍ: skok do připraveného bodu hry (D.jumps[id]), jako by ho hráč normálně dohrál – bez ohledu na rozehranou hru.
+ * Klávesa F4 = skok před hlavní quest 4. force = bez potvrzovacího okna.
+ */
+function jumpTo(id, force) {
+  const j = D.jumps && D.jumps[id];
+  if (!j) return;
+  if ((G.state || loadSave()) && !force && !window.confirm(`Skočit do bodu „${j.name}“? Rozehraná hra se přepíše.`)) return;
+  if (Dialog.def) Dialog.end(true);
+  if (G.mode === 'desktop') Desk.close();
+  if (G.mode === 'lift') Lift.close();
+  if (G.mode === 'detail') Detail.close();
+  if (G.mode === 'rel') Rel.close();
+  if (G.mode === 'milk') Milk.close();
+  const saved = loadSave();
+  const s = newState(G.state ? G.state.name : saved ? saved.name : D.player.name);
+  j.apply(s);
+  setupWorld(s);
+  G.mode = 'play';
+  UI.showScreen(null);
+  if (D.onNewDay) D.onNewDay(api);
+  saveGame(true);
+  UI.toast(`⏩ Skok: ${j.name}`);
 }
 function continueGame() {
   const s = loadSave();
@@ -1381,6 +1406,8 @@ function initInput() {
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'F2' || e.key === '`') { e.preventDefault(); if (G.mode !== 'menu') UI.toggleConsole(); return; }
+    // TESTOVÁNÍ: F4 skočí před hlavní quest 4 (i z hlavního menu)
+    if (e.key === 'F4' && !(e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))) { e.preventDefault(); jumpTo('q4'); return; }
     if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase();
     G.keys[k] = true;
@@ -1397,6 +1424,7 @@ function initInput() {
       return;
     }
     if (G.mode === 'detail') { if (k === 'escape') Detail.close(); return; }
+    if (G.mode === 'milk') { if (k === 'escape') Milk.close(); else if (k === ' ' || k === 'enter') Milk.pump(); return; }
     if (G.mode === 'rage') { if (k === ' ' || k === 'enter' || k === 'e') Rage.skip(); return; }
     if (k === 'escape') {
       if (G.mode === 'play' && G.selItem) { Inv.select(null); return; }
@@ -1825,10 +1853,13 @@ function drawActor(c, a, t, glow) {
   const sway = a.id === 'player' && !Rage.on && D.playerSway && G.state ? D.playerSway(api) : 0;
   if (sway) { c.save(); c.translate(a.x + Math.sin(t * 1.7) * 7 * sway, a.y); c.rotate(Math.sin(t * 2.3) * 0.1 * sway); c.translate(-a.x, -a.y); }
   if (a.id === 'player' && Rage.on) Draw.devil(c, a.x, a.y, { scale: a.scale(), facing: a.facing, walk: a.walk, moving: a.moving, talking: a.talkT > 0 || G.mode === 'rage', time: t });
-  else Draw.person(c, a.look, a.x, a.y, {
+  else Draw.person(c, (a.def && a.def.lookNow && a.def.lookNow(api)) || a.look, a.x, a.y, {
     scale: a.scale(), facing: a.facing, walk: a.walk, moving: a.moving, talking: a.talkT > 0, time: t, seed: a.seed,
     holding: a.id === 'player' && api.has('coffee'),
-    sit: a.sit, seat: a.sit === 'back' ? 34 : 38, eat: a.eat,
+    // sit 'lie' = leží na zemi (rozvrh); def.pose(g, actor, t) může vrátit 'crawl' (plazí se) nebo 'lie'
+    sit: a.sit === 'lie' ? null : a.sit, seat: a.sit === 'back' ? 34 : 38, eat: a.eat,
+    lie: a.sit === 'lie' || (!!a.def && !!a.def.pose && a.def.pose(api, a, t) === 'lie'),
+    crawl: !!a.def && !!a.def.pose && a.def.pose(api, a, t) === 'crawl',
     hectic: !!a.def && !!a.def.hectic && a.sit === 'back' && !a.paused,
     // uklízečka vytírá, když stojí na místě (při rozhovoru přestane)
     mopping: !!a.def && !!a.def.mop && !a.moving && !a.sit && !a.paused && a.talkT <= 0 && a.room !== 'uklid',
@@ -1869,11 +1900,12 @@ function drawBubble(c, a, text, alpha, style) {
 }
 
 function drawNameTag(c, a) {
-  const s = a.scale(), k = G.textScale, fs = Math.round(12 * k), y = a.y - 136 * s - 4 * (k - 1);
+  const lie = a.sit === 'lie'; // ležící postava: jmenovka nad hlavou na zemi
+  const s = a.scale(), k = G.textScale, fs = Math.round(12 * k), y = lie ? a.y - 56 * s - 4 * (k - 1) : a.y - 136 * s - 4 * (k - 1), x = lie ? a.x - a.facing * 70 * s : a.x;
   c.font = `600 ${fs}px "Segoe UI", system-ui, sans-serif`;
   const w = c.measureText(a.name).width + 14 * k;
-  Draw.box(c, a.x - w / 2, y - 10 * k, w, 20 * k, 'rgba(15,18,24,0.7)', 10 * k);
-  Draw.text(c, a.name, a.x, y, fs, '#fff');
+  Draw.box(c, x - w / 2, y - 10 * k, w, 20 * k, 'rgba(15,18,24,0.7)', 10 * k);
+  Draw.text(c, a.name, x, y, fs, '#fff');
 }
 
 function render() {
@@ -1921,6 +1953,9 @@ function render() {
     for (const p of G.player.path) c.lineTo(p.x, p.y);
     c.stroke();
   }
+
+  // room.overlay(c, t, g): kreslí se přes postavy (např. sněžení v boardu)
+  if (room.overlay) room.overlay(c, t, api);
 
   if (G.mode !== 'menu') {
     for (const a of npcsInRoom()) {
@@ -2014,6 +2049,7 @@ function renderConsole() {
     <div class="dev-btns">
       <button data-dev="time30">+30 min</button><button data-dev="time60">+1 h</button>
       <button data-dev="energy">⚡ 100</button><button data-dev="stress">😌 Vztek 0</button>
+      <button data-dev="jump_q4">⏩ Před questem 4 (F4)</button>
     </div>
     <div class="dev-row"><select id="dev-room">${Object.values(Rooms).map((r) => `<option value="${r.id}"${r.id === G.room.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select><button data-dev="tp">Teleport</button></div>
     <div class="dev-row"><select id="dev-perk">${Object.entries(D.perks).map(([id, p]) => `<option value="${id}">${esc(p.icon + ' ' + p.name)}</option>`).join('')}</select><button data-dev="perk">Dát perk</button></div>
@@ -2030,6 +2066,7 @@ function devAction(a) {
     case 'tp': if (G.mode === 'play') changeRoom($('dev-room').value); break;
     case 'perk': api.addPerk($('dev-perk').value); break;
     case 'item': api.give($('dev-item').value); break;
+    case 'jump_q4': jumpTo('q4'); return;
   }
   document.activeElement && document.activeElement.blur && document.activeElement.blur();
   renderConsole();

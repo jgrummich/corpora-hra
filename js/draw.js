@@ -591,6 +591,111 @@ const Draw = (() => {
         box(c, x - 46, y + 4, 92, 14, 'rgba(60,50,40,0.35)', 4);
       },
     },
+    // honosné dveře boardu v indickém palácovém stylu: mramorový portál, zlatý lomený oblouk s cípy, kamenná mřížka (džálí),
+    // přes kterou bliká světlo z večírku, dvoukřídlé dveře s lotosy a mosaznými cvočky, kopule s hrotem a dvě lucerny
+    palacedoor: {
+      wall: true, w: 150, h: 226,
+      draw(c, o, t, g) {
+        const { x, y } = o, w = o.w, h = o.h, L = x - w / 2, R = x + w / 2;
+        const gold = '#d4af37', goldD = '#9c7a1c', marble = '#f2e8d2', marbleD = '#d6c59f', teal = '#16706a', ruby = '#a01c34';
+        const FL = L - 24, FR = R + 24, FT = y - h - 20;   // mramorový portál
+        const S = y - h * 0.56, A = y - h + 8;               // náběh oblouku a jeho vrchol
+        const arch = (l, r, b) => {
+          const k = r - l;
+          c.beginPath(); c.moveTo(l, b); c.lineTo(l, S);
+          c.bezierCurveTo(l, S - (S - A) * 0.62, x - k * 0.16, A + (S - A) * 0.2, x, A);
+          c.bezierCurveTo(x + k * 0.16, A + (S - A) * 0.2, r, S - (S - A) * 0.62, r, S);
+          c.lineTo(r, b); c.closePath();
+        };
+        const bez = (p0, p1, p2, p3, u) => { const v = 1 - u; return v * v * v * p0 + 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u * p3; };
+        const archPt = (u) => { // bod na hraně průchodu, u = 0 levý náběh … 1 pravý náběh
+          const k = R - L, q = u < 0.5 ? u * 2 : (u - 0.5) * 2;
+          return u < 0.5 ? [bez(L, L, x - k * 0.16, x, q), bez(S, S - (S - A) * 0.62, A + (S - A) * 0.2, A, q)]
+            : [bez(x, x + k * 0.16, R, R, q), bez(A, A + (S - A) * 0.2, S - (S - A) * 0.62, S, q)];
+        };
+        // portál: mramor, zlatý rám a tyrkysový pás s rubínovými tečkami
+        box(c, FL + 5, FT + 5, FR - FL, y - FT - 5, 'rgba(0,0,0,.14)', 2);
+        const mg = c.createLinearGradient(FL, 0, FR, 0);
+        mg.addColorStop(0, marbleD); mg.addColorStop(0.5, marble); mg.addColorStop(1, marbleD);
+        box(c, FL, FT, FR - FL, y - FT, mg, 2);
+        c.strokeStyle = gold; c.lineWidth = 3; c.strokeRect(FL + 3, FT + 3, FR - FL - 6, y - FT - 3);
+        c.strokeStyle = teal; c.lineWidth = 5; c.strokeRect(FL + 10, FT + 10, FR - FL - 20, y - FT - 10);
+        for (let yy = FT + 17; yy < y - 6; yy += 12) { circ(c, FL + 10, yy, 1.6, ruby); circ(c, FR - 10, yy, 1.6, ruby); }
+        for (let xx = FL + 17; xx < FR - 12; xx += 12) circ(c, xx, FT + 10, 1.6, ruby);
+        // růžice v cviklech nad obloukem
+        for (const sx of [FL + 31, FR - 31]) {
+          for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; circ(c, sx + Math.cos(a) * 7, FT + 42 + Math.sin(a) * 7, 3, i % 2 ? teal : ruby); }
+          circ(c, sx, FT + 42, 3.5, gold);
+        }
+        // zlatá obruba oblouku
+        arch(L - 7, R + 7, y); c.fillStyle = gold; c.fill();
+        arch(L - 3, R + 3, y); c.fillStyle = goldD; c.fill();
+        c.save(); arch(L, R, y); c.clip();
+        // džálí: mramorová mřížka, za ní pulzuje barevné světlo večírku do rytmu hudby
+        const beat = Math.pow(1 - ((t / 0.58) % 1), 2);
+        box(c, L, A - 2, w, S - A + 8, `hsl(${(t * 40) % 360 | 0},80%,${30 + beat * 26 | 0}%)`);
+        c.strokeStyle = marble; c.lineWidth = 3.5;
+        for (let k = -70; k < w + 70; k += 11) {
+          c.beginPath(); c.moveTo(L + k, A - 6); c.lineTo(L + k + (S - A) + 14, S + 8); c.stroke();
+          c.beginPath(); c.moveTo(L + k, A - 6); c.lineTo(L + k - (S - A) - 14, S + 8); c.stroke();
+        }
+        box(c, L, S - 2, w, 6, gold);
+        // dvě křídla dveří: panely se zlatým rámem a lotosem, mosazné cvočky
+        const dc = o.color || '#5a1a22';
+        for (const [dl, dr] of [[L, x], [x, R]]) {
+          const dg = c.createLinearGradient(dl, 0, dr, 0);
+          dg.addColorStop(0, shade(dc, -0.12)); dg.addColorStop(0.5, shade(dc, 0.08)); dg.addColorStop(1, shade(dc, -0.12));
+          box(c, dl, S + 4, dr - dl, y - S - 4, dg);
+          const pw = dr - dl - 18, ph = (y - S - 26) / 3, cx = (dl + dr) / 2;
+          for (let i = 0; i < 3; i++) {
+            const py = S + 12 + i * (ph + 4), cy = py + ph / 2;
+            c.strokeStyle = gold; c.lineWidth = 1.5; c.strokeRect(dl + 9, py, pw, ph);
+            for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; circ(c, cx + Math.cos(a) * 5, cy + Math.sin(a) * 5, 2.4, gold); }
+            circ(c, cx, cy, 2.6, ruby);
+          }
+          for (let yy = S + 10; yy < y - 4; yy += 11) { circ(c, dl + 4, yy, 1.5, gold); circ(c, dr - 4, yy, 1.5, gold); }
+        }
+        line(c, x, S + 4, x, y, goldD, 2);
+        for (const hx of [x - 9, x + 9]) {
+          circ(c, hx, y - h * 0.34, 3.5, gold);
+          c.strokeStyle = gold; c.lineWidth = 2; c.beginPath(); c.arc(hx, y - h * 0.34 + 8, 6, 0, Math.PI * 2); c.stroke();
+        }
+        c.restore();
+        // cípy (laločnatý oblouk)
+        for (let i = 1; i < 12; i++) { const [px, py] = archPt(i / 12); circ(c, px, py, 4.5, goldD); circ(c, px, py, 2, gold); }
+        // římsa, mosazná cedulka, kopule s hrotem a malé kopulky v rozích
+        box(c, FL - 4, FT - 3, FR - FL + 8, 6, goldD, 2);
+        box(c, x - 56, FT + 12, 112, 16, gold, 3);
+        c.strokeStyle = goldD; c.lineWidth = 1; c.strokeRect(x - 53, FT + 14, 106, 12);
+        text(c, o.sign || 'BOARD', x, FT + 20.5, 9, '#3b2a12', 'center', 800);
+        const dome = (cx, by, rw, rh) => {
+          c.fillStyle = gold; c.beginPath(); c.moveTo(cx - rw, by);
+          c.bezierCurveTo(cx - rw * 1.3, by - rh * 0.45, cx - rw * 0.45, by - rh * 0.6, cx, by - rh);
+          c.bezierCurveTo(cx + rw * 0.45, by - rh * 0.6, cx + rw * 1.3, by - rh * 0.45, cx + rw, by); c.closePath(); c.fill();
+          c.fillStyle = 'rgba(255,255,255,.3)'; c.beginPath(); c.ellipse(cx - rw * 0.35, by - rh * 0.4, rw * 0.18, rh * 0.22, 0, 0, Math.PI * 2); c.fill();
+          line(c, cx, by - rh, cx, by - rh - rh * 0.3, goldD, 2); circ(c, cx, by - rh - rh * 0.2, 2, gold);
+        };
+        dome(x, FT - 3, 26, 36);
+        dome(FL + 6, FT - 3, 9, 15); dome(FR - 6, FT - 3, 9, 15);
+        // lucerny na zlatých konzolách
+        for (const [lx, ax] of [[FL - 18, FL], [FR + 18, FR]]) {
+          const top = FT + 40, ly = S - 12;
+          line(c, ax, top, lx, top, gold, 2.5); circ(c, lx, top, 2.5, gold);
+          line(c, lx, top, lx, ly - 26, goldD, 1.5);
+          const fl = 0.75 + Math.sin(t * 7 + lx) * 0.12 + Math.sin(t * 13 + lx * 0.3) * 0.08;
+          const gl = c.createRadialGradient(lx, ly - 12, 2, lx, ly - 12, 40);
+          gl.addColorStop(0, `rgba(255,190,90,${0.45 * fl})`); gl.addColorStop(1, 'rgba(255,190,90,0)');
+          c.fillStyle = gl; c.beginPath(); c.arc(lx, ly - 12, 40, 0, Math.PI * 2); c.fill();
+          c.fillStyle = gold; c.beginPath(); c.moveTo(lx, ly - 30); c.lineTo(lx + 9, ly - 22); c.lineTo(lx - 9, ly - 22); c.closePath(); c.fill();
+          box(c, lx - 8, ly - 22, 16, 20, `rgba(255,${200 + fl * 40 | 0},120,.9)`, 2);
+          line(c, lx - 8, ly - 22, lx - 8, ly - 2, goldD, 1.5); line(c, lx + 8, ly - 22, lx + 8, ly - 2, goldD, 1.5); line(c, lx, ly - 22, lx, ly - 2, goldD, 1);
+          c.fillStyle = gold; c.beginPath(); c.moveTo(lx - 9, ly - 2); c.lineTo(lx + 9, ly - 2); c.lineTo(lx, ly + 8); c.closePath(); c.fill();
+        }
+        // červený koberec se zlatým lemem místo rohožky
+        box(c, x - 62, y + 3, 124, 17, '#8e1b2b', 4);
+        c.strokeStyle = gold; c.lineWidth = 1.5; c.strokeRect(x - 57, y + 6, 114, 11);
+      },
+    },
     // skleněné otočné (karuselové) dveře hlavního vchodu – křídla se pomalu otáčejí kolem osy
     revolving: {
       wall: true, w: 200, h: 215,
@@ -1672,6 +1777,179 @@ const Draw = (() => {
         }
       },
     },
+    // pódium s taneční tyčí (board); světýlka na hraně blikají
+    stagepole: {
+      w: 300, h: 340, d: 60,
+      draw(c, o, t) {
+        const { x, y } = o, w = o.w, L = x - w / 2;
+        shadow(c, x, y, w);
+        box(c, L, y - 36, w, 36, '#2a1f2b', 4); box(c, L, y - 42, w, 8, '#4a3550', 3);
+        for (let i = 0; i < 9; i++) circ(c, L + 16 + i * (w - 32) / 8, y - 16, 3.5, Math.floor(t * 3 + i) % 2 ? '#ff4fd8' : '#7a1f6b');
+        box(c, x - 3, y - 340, 6, 300, '#c9ced4'); box(c, x - 1, y - 340, 2, 300, '#ffffff');
+        ell(c, x, y - 40, 18, 5, '#9aa3ab');
+      },
+    },
+    // rampa se třemi barevnými reflektory, kužely světla se pomalu kývají (nástěnné; beam = jak daleko svítí)
+    stagelights: {
+      wall: true, w: 340, h: 60,
+      draw(c, o, t) {
+        const { x, y } = o, w = o.w, L = x - w / 2, beam = o.beam || 380;
+        box(c, L, y - 8, w, 8, '#333', 2);
+        ['255,79,216', '79,195,255', '255,214,90'].forEach((col, i) => {
+          const sx = L + 50 + i * (w - 100) / 2, sw = Math.sin(t * 0.9 + i * 2) * 40;
+          c.fillStyle = `rgba(${col},0.13)`;
+          c.beginPath(); c.moveTo(sx - 8, y + 6); c.lineTo(sx + 8, y + 6); c.lineTo(sx + sw + 70, y + beam); c.lineTo(sx + sw - 70, y + beam); c.closePath(); c.fill();
+          box(c, sx - 12, y - 4, 24, 18, '#222', 4); circ(c, sx, y + 12, 6, `rgb(${col})`);
+        });
+      },
+    },
+    // barový pult s lahvemi a skleničkami (barman stojí za ním)
+    barcounter: {
+      w: 340, h: 150, d: 50,
+      draw(c, o, t, g) { // empty = po pařbě: lahve a skleničky leží převrácené
+        const { x, y } = o, w = o.w, L = x - w / 2, empty = U.val(o.empty, g);
+        shadow(c, x, y, w);
+        box(c, L, y - 96, w, 96, '#3b2418', 4);
+        for (let i = 0; i < 5; i++) box(c, L + 14 + i * (w - 28) / 5, y - 84, (w - 28) / 5 - 10, 70, '#4a2e1f', 3);
+        box(c, L - 8, y - 108, w + 16, 14, '#1d1d1d', 3); box(c, L - 8, y - 110, w + 16, 3, '#d4af37');
+        if (empty) {
+          ['#2e7d32', '#8e44ad', '#c0392b', '#f1c40f'].forEach((col, i) => { const bx = L + 40 + i * 76; box(c, bx - 14, y - 119, 30, 9, col, 4); box(c, bx + 16, y - 117, 9, 4, col); });
+          for (let i = 0; i < 3; i++) { const gx = L + 78 + i * 76; ell(c, gx, y - 114, 9, 4, 'rgba(220,235,245,.6)'); }
+        } else ['#2e7d32', '#8e44ad', '#c0392b', '#f1c40f'].forEach((col, i) => { const bx = L + 40 + i * 76; box(c, bx - 5, y - 140, 10, 30, col, 3); box(c, bx - 2, y - 150, 4, 10, col); });
+        for (let i = 0; i < 3 && !empty; i++) {
+          const gx = L + 78 + i * 76; c.fillStyle = 'rgba(220,235,245,.65)';
+          c.beginPath(); c.moveTo(gx - 7, y - 128); c.lineTo(gx + 7, y - 128); c.lineTo(gx + 3, y - 110); c.lineTo(gx - 3, y - 110); c.closePath(); c.fill();
+        }
+      },
+    },
+    // nástěnná police s lahvemi a zrcadlem za barem
+    bottleshelf: {
+      wall: true, w: 300, h: 150,
+      draw(c, o, t, g) { // empty = po pařbě: skoro prázdno, pár převrácených lahví
+        const { x, y } = o, w = o.w, L = x - w / 2, cols = ['#2e7d32', '#8e44ad', '#c0392b', '#f1c40f', '#16a085', '#d35400', '#ecf0f1'], empty = U.val(o.empty, g);
+        box(c, L, y - 150, w, 150, '#2b1a12', 4); box(c, L + 8, y - 142, w - 16, 134, 'rgba(180,200,215,.22)', 3);
+        for (let s = 0; s < 3; s++) {
+          const sy = y - 104 + s * 44;
+          box(c, L + 6, sy, w - 12, 5, '#d4af37');
+          for (let i = 0; i < 11; i++) {
+            const bx = L + 18 + i * 25, bh = 22 + ((i * 7 + s * 3) % 14), col = cols[(i + s * 2) % cols.length];
+            if (empty) { if ((i + s * 4) % 5 === 0) { box(c, bx - 4, sy - 9, 24, 9, col, 4); box(c, bx + 20, sy - 7, 7, 4, col); } continue; }
+            box(c, bx, sy - bh, 12, bh, col, 3); box(c, bx + 4, sy - bh - 8, 4, 8, col);
+          }
+        }
+      },
+    },
+    // kulečník
+    pooltable: {
+      w: 320, h: 90, d: 70,
+      draw(c, o) {
+        const { x, y } = o, w = o.w, L = x - w / 2;
+        shadow(c, x, y, w);
+        for (const lx of [L + 16, L + w - 30]) box(c, lx, y - 46, 14, 46, '#3b2418', 2);
+        box(c, L, y - 76, w, 32, '#5b3a24', 6); box(c, L + 12, y - 72, w - 24, 22, '#1e7b45', 4);
+        for (const px of [L + 14, x, L + w - 14]) circ(c, px, y - 69, 5, '#111');
+        ['#f1c40f', '#c0392b', '#2980b9', '#ffffff', '#111111', '#e67e22'].forEach((b, i) => circ(c, L + 60 + i * 36 + (i % 2) * 8, y - 61 - (i % 3) * 3, 4, b));
+        line(c, L + 40, y - 84, L + w - 70, y - 64, '#c8a165', 3);
+      },
+    },
+    // sněžné dělo (prázdné): hák na budoucí vedlejší úkol
+    snowcannon: {
+      w: 150, h: 130, d: 40,
+      draw(c, o, t, g) {
+        const { x, y } = o, on = U.val(o.on, g); // on = chrlí „cukr“ (hlavní quest 4)
+        shadow(c, x, y, 120);
+        line(c, x - 30, y, x - 8, y - 62, '#555', 5); line(c, x + 30, y, x + 8, y - 62, '#555', 5); line(c, x, y, x, y - 62, '#555', 5);
+        c.save(); c.translate(x, y - 72); c.rotate(-0.5);
+        box(c, -24, -26, 96, 52, '#e9ecef', 20); ell(c, 72, 0, 10, 26, '#b0b7bd'); ell(c, 72, 0, 6, 20, '#555');
+        c.restore();
+        box(c, x - 40, y - 44, 34, 22, '#2c3e50', 3); text(c, 'CUKR', x - 23, y - 33, 7, '#fff', 'center', 800);
+        if (on) {
+          circ(c, x - 23, y - 50, 3, Math.floor(t * 4) % 2 ? '#2ecc71' : '#0e5a2c');
+          const mx = x + 63, my = y - 106;
+          for (let i = 0; i < 60; i++) {
+            const h = Math.imul(i + 3, 2654435761) >>> 0, k = (t * (0.7 + (h % 7) * 0.06) + (h % 1000) / 1000) % 1, sp = ((h >>> 10) % 100 - 50) * 0.0025, dd = k * (480 + (h >>> 17) % 160);
+            circ(c, mx + Math.cos(-0.5 + sp) * dd, my + Math.sin(-0.5 + sp) * dd + k * k * 300, 2 + k * 6, `rgba(255,255,255,${0.9 * (1 - k)})`);
+          }
+        }
+      },
+    },
+    // nepořádek po pařbě boardu (ráno po sněžení): „cukr“, svršky, erotické pomůcky, prázdné lahve. under = pod postavami, nic neblokuje.
+    partymess: {
+      under: true, w: 600, h: 120,
+      draw(c, o) {
+        const { x, y } = o, w = o.w, h = o.h, L = x - w / 2;
+        let sd = o.seed || 7;
+        const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+        const toy = ['#e84393', '#9b59b6', '#ff7eb3', '#2b2b2b', '#e74c3c'], cloth = ['#ffffff', '#dfe6e9', '#2c3e50', '#c0392b', '#f8c3d4', '#1d1d1d'];
+        const pick = (a) => a[Math.floor(rnd() * a.length)];
+        const draw = {
+          powder: () => { ell(c, 0, 0, 24, 7, 'rgba(250,250,250,.95)'); ell(c, -5, -2, 13, 3.5, '#ffffff'); circ(c, 18, 3, 2, '#fff'); circ(c, -22, 2, 1.6, '#fff'); },
+          lines: () => { for (let k = 0; k < 3; k++) line(c, -18, -5 + k * 5, 14, -5 + k * 5, '#fdfdfd', 2.4); box(c, 18, -3, 16, 5, '#6b8e5a', 2); },
+          shirt: () => { const col = pick(cloth); box(c, -18, -9, 36, 18, col, 4); line(c, -18, -6, -30, 4, col, 7); line(c, 18, -6, 28, 6, col, 7); c.fillStyle = shade(col, -0.2); c.beginPath(); c.moveTo(-5, -9); c.lineTo(5, -9); c.lineTo(0, -2); c.closePath(); c.fill(); },
+          trousers: () => { const col = pick(['#2c3e50', '#1d1d1d', '#34495e']); box(c, -20, -6, 16, 12, col, 3); line(c, -4, -3, 24, -8, col, 8); line(c, -4, 3, 22, 9, col, 8); },
+          tie: () => { const col = pick(['#c0392b', '#2980b9', '#8e44ad', '#d4af37']); line(c, -18, 0, 16, -2, col, 4); c.fillStyle = col; c.beginPath(); c.moveTo(16, -5); c.lineTo(24, -2); c.lineTo(16, 2); c.closePath(); c.fill(); },
+          bra: () => { const col = pick(['#c0392b', '#111111', '#e84393', '#ffffff']); ell(c, -8, 0, 8, 6, col); ell(c, 8, 0, 8, 6, col); line(c, -16, 0, -28, 3, col, 2); line(c, 16, 0, 28, 3, col, 2); },
+          boxers: () => { const col = pick(['#2980b9', '#e74c3c', '#f1c40f', '#ffffff']); box(c, -14, -7, 28, 14, col, 3); line(c, 0, -7, 0, 7, shade(col, -0.3), 1.5); for (let k = -1; k <= 1; k++) circ(c, k * 8, -1, 1.6, shade(col, 0.35)); },
+          heel: () => { c.fillStyle = '#c0392b'; c.beginPath(); c.moveTo(-14, 2); c.quadraticCurveTo(-4, -8, 12, -3); c.lineTo(14, 2); c.closePath(); c.fill(); line(c, -12, 2, -13, 10, '#c0392b', 2.5); },
+          dildo: () => { const col = pick(toy); box(c, -16, -4, 30, 8, col, 4); circ(c, 14, 0, 5, col); ell(c, -17, 0, 4, 7, shade(col, -0.25)); },
+          plug: () => { const col = pick(toy); ell(c, 3, 0, 10, 6.5, col); box(c, -9, -2, 6, 4, col); ell(c, -11, 0, 3, 8, shade(col, -0.3)); circ(c, 6, -2, 1.8, 'rgba(255,255,255,.5)'); },
+          pump: () => { box(c, -16, -6, 26, 12, 'rgba(205,228,240,.75)', 5); line(c, -10, -6, -10, 6, 'rgba(255,255,255,.6)', 1.5); line(c, 10, 0, 22, -3, '#2b2b2b', 2); ell(c, 27, -3, 7, 5, '#2b2b2b'); },
+          strapon: () => { c.strokeStyle = '#1d1d1d'; c.lineWidth = 3; c.beginPath(); c.ellipse(0, 0, 18, 7, 0, 0, Math.PI * 2); c.stroke(); line(c, -18, 0, -26, 6, '#1d1d1d', 3); circ(c, 0, -1, 4, '#888'); box(c, 2, -4, 22, 7, pick(toy), 4); },
+          bottle: () => { const col = pick(['#2e7d32', '#6b3a1e', '#1e8449', '#f1c40f']); box(c, -15, -5, 24, 10, col, 4); box(c, 9, -3, 9, 5, col); box(c, 17, -3, 3, 5, '#d4af37'); },
+          glass: () => { c.fillStyle = 'rgba(210,235,250,.7)'; for (let k = 0; k < 4; k++) { const gx = (k - 1.5) * 9; c.beginPath(); c.moveTo(gx, -3); c.lineTo(gx + 6, 0); c.lineTo(gx + 1, 4); c.closePath(); c.fill(); } },
+          cash: () => { box(c, -11, -3, 22, 6, '#6b8e5a', 2); circ(c, 0, 0, 2, '#4d6b3f'); },
+        };
+        const order = ['powder', 'dildo', 'shirt', 'bottle', 'plug', 'bra', 'lines', 'pump', 'trousers', 'strapon', 'tie', 'boxers', 'powder', 'heel', 'cash', 'glass', 'bottle', 'powder', 'dildo', 'shirt'];
+        const n = o.n || 18, start = (o.seed || 0) % order.length;
+        for (let i = 0; i < n; i++) {
+          const px = L + 20 + rnd() * (w - 40), py = y - rnd() * h, rot = (rnd() - 0.5) * 1.2;
+          c.save(); c.translate(px, py); c.rotate(rot); c.scale(1, 0.8); draw[order[(start + i) % order.length]](); c.restore();
+        }
+      },
+    },
+    // skleněný stolek s bílými čarami a srolovanou bankovkou
+    coketable: {
+      w: 220, h: 60, d: 20,
+      draw(c, o) {
+        const { x, y } = o, w = o.w, L = x - w / 2;
+        shadow(c, x, y, w);
+        for (const lx of [L + 12, L + w - 20]) box(c, lx, y - 30, 8, 30, '#bfc4c9', 2);
+        box(c, L, y - 38, w, 10, 'rgba(190,225,240,.55)', 3); box(c, L, y - 40, w, 3, 'rgba(255,255,255,.7)');
+        for (let i = 0; i < 4; i++) line(c, L + 26 + i * 38, y - 35, L + 52 + i * 38, y - 35, '#fdfdfd', 2.5);
+        ell(c, L + w - 46, y - 35, 10, 3, '#fdfdfd');
+        box(c, L + w - 30, y - 37, 18, 4, '#6b8e5a', 2);
+      },
+    },
+    // věci na stole Vlasty (kreslí se na desku stolu, y = přední hrana stolu; monitor má stůl posunutý doleva)
+    kinkyset: {
+      w: 120, h: 110, d: 0,
+      draw(c, o) {
+        const x = o.x, y = o.y - 74, f = o.flip ? -1 : 1; // flip: věci jsou vlevo od středu stolu
+        c.save(); if (f < 0) { c.translate(2 * x, 0); c.scale(-1, 1); }
+        c.fillStyle = '#ecf0f1'; c.beginPath(); c.moveTo(x + 6, y); c.lineTo(x + 38, y); c.lineTo(x + 33, y - 32); c.lineTo(x + 11, y - 32); c.closePath(); c.fill();
+        box(c, x + 13, y - 29, 18, 15, '#f8a5c2', 1); circ(c, x + 22, y - 23, 3.2, '#7a4a2c'); box(c, x + 19, y - 20, 6, 6, '#e84393', 1);
+        line(c, x + 42, y - 2, x + 56, y - 8, '#c0392b', 3.5);
+        c.strokeStyle = '#2b2b2b'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + 56, y - 8); c.quadraticCurveTo(x + 68, y - 26, x + 60, y - 32); c.stroke();
+        ell(c, x + 66, y - 10, 5, 10, '#e84393'); ell(c, x + 66, y - 1, 7, 2.5, '#c2185b');
+        ell(c, x + 76, y - 7, 5, 6, '#9b59b6'); box(c, x + 73, y - 2, 6, 3, '#7d3c98', 1);
+        c.restore();
+        text(c, '12', x + 22 * f, y - 7, 6, '#c0392b', 'center', 800);
+      },
+    },
+    // terminál skladu: stojan s monitorem a klávesnicí
+    terminal: {
+      w: 90, h: 180, d: 30,
+      draw(c, o, t, g) {
+        const { x, y } = o;
+        shadow(c, x, y, 80);
+        box(c, x - 30, y - 10, 60, 10, '#4a4f57', 3);
+        box(c, x - 7, y - 96, 14, 88, '#5d656c', 2);
+        box(c, x - 36, y - 104, 72, 12, '#2b2f33', 3);
+        box(c, x - 42, y - 176, 84, 72, '#3d4247', 6);
+        screen(c, x - 35, y - 169, 70, 56, U.val(o.screen, g) || 'dos', t);
+        box(c, x - 40, y - 196, 80, 16, '#d35400', 3); text(c, 'TERMINÁL', x, y - 188, 8, '#fff', 'center', 800);
+      },
+    },
     ventout: {
       w: 150, h: 120, d: 40,
       draw(c, o, t, g) {
@@ -2365,24 +2643,32 @@ const Draw = (() => {
    * look: { skin, hair, hairStyle, shirt, jacket, pants, skirt, legs, shoes,
    *         tie, glasses, headphones, cap, beard, mustache, overalls, lanyard, belly,
    *         skirtShort (sukně nad kolena), garters (barva podvazků s krajkovým lemem punčoch),
-   *         neckline (výstřih halenky), lips (rtěnka), cig (cigareta v ruce), mop (mop v ruce), drip (kape z něj voda) }
+   *         neckline (výstřih halenky), lips (rtěnka), cig (cigareta v ruce), mop (mop v ruce), drip (kape z něj voda),
+   *         tank (tílko: holé svalnaté ruce), headband (barva čelenky),
+   *         undies (jen spodní prádlo této barvy, holé tělo), bra (podprsenka k undies) }
+   * o.lie = leží na zádech na zemi (spí, hlava za zády), o.crawl = plazí se po břiše hlavou dopředu
    */
   function person(c, look, x, y, o = {}) {
     const s = o.scale || 1, f = o.facing || 1, t = o.time || 0;
     const L = look;
     c.save();
     c.translate(x, y);
-    ell(c, 0, 0, 22 * s, 6 * s, 'rgba(0,0,0,0.22)');
+    const flat = o.lie || o.crawl, hs = o.crawl ? f : -f; // hs = strana, kde má ležící postava hlavu
+    if (flat) {
+      ell(c, hs * 50 * s, 2, 64 * s, 9 * s, 'rgba(0,0,0,0.22)');
+      c.translate(0, -14 * s); c.rotate(hs * Math.PI / 2);
+    } else ell(c, 0, 0, 22 * s, 6 * s, 'rgba(0,0,0,0.22)');
     c.scale(s * f, s);
     const sw = o.moving ? Math.sin(o.walk || 0) : 0;
     const bob = o.moving ? Math.abs(Math.cos(o.walk || 0)) * 2.2 : Math.sin(t * 2 + (o.seed || 0)) * 0.6;
     c.translate(0, -bob);
     const skin = L.skin || '#e8b98f';
-    const pants = L.pants || '#2a2f3a';
-    const top = L.overalls || L.jacket || L.shirt || '#ffffff';
-    const sleeve = L.overalls ? (L.shirt || '#ccc') : top;
+    const pants = L.pants || '#2a2f3a', nude = !!L.undies; // nude = jen spodní prádlo
+    const top = nude ? skin : L.overalls || L.jacket || L.shirt || '#ffffff';
+    const sleeve = L.tank || nude ? skin : L.overalls ? (L.shirt || '#ccc') : top; // tank = tílko (holé ruce)
+    const armW = L.tank ? 11 : 8;
     const shoe = L.shoes || '#1d1d1d';
-    const legCol = L.skirt ? (L.legs || skin) : pants;
+    const legCol = nude ? skin : L.skirt ? (L.legs || skin) : pants;
     const bw = L.belly ? 19 : 15;
 
     // nohy (s podvazky: krajkový lem punčoch a pásek, který mizí pod lemem sukně)
@@ -2423,7 +2709,7 @@ const Draw = (() => {
     if (L.hairStyle === 'ponytail') { c.save(); c.translate(-14, -104); c.rotate(0.3 + Math.sin(t * 3) * 0.05); ell(c, 0, 10, 6, 16, hairC); c.restore(); }
     // zadní ruka
     const armSw = -sw * 7;
-    line(c, -2, -80, -2 - armSw, -48, shade(sleeve, -0.25), 8);
+    line(c, -2, -80, -2 - armSw, -48, shade(sleeve, -0.25), armW);
     circ(c, -2 - armSw, -46, 4.5, shade(skin, -0.15));
     // trup
     box(c, -bw, -86, bw * 2, 48, top, 8);
@@ -2433,13 +2719,17 @@ const Draw = (() => {
     }
     if (L.neckline && !L.jacket) { c.fillStyle = shade(skin, -0.04); c.beginPath(); c.moveTo(2, -86); c.lineTo(bw - 2, -86); c.lineTo(bw - 7, -73); c.closePath(); c.fill(); }
     if (L.belt) box(c, -bw, -47, bw * 2, 4, L.belt, 1);
+    if (nude) {
+      box(c, -bw, -50, bw * 2, 12, L.undies, 4);
+      if (L.bra) { box(c, -bw + 1, -80, bw * 2 - 2, 8, L.bra, 3); line(c, -bw + 4, -86, -bw + 6, -80, L.bra, 2); line(c, bw - 5, -86, bw - 7, -80, L.bra, 2); }
+    }
     if (L.jacket) {
       // přední strana – košile + kravata
       c.fillStyle = L.shirt || '#fff'; c.beginPath(); c.moveTo(4, -86); c.lineTo(bw - 1, -86); c.lineTo(bw - 3, -62); c.closePath(); c.fill();
     }
     if (L.tie) { c.fillStyle = L.tie; c.beginPath(); c.moveTo(bw - 6, -84); c.lineTo(bw - 2, -84); c.lineTo(bw - 1, -64); c.lineTo(bw - 5, -60); c.lineTo(bw - 7, -64); c.closePath(); c.fill(); }
     if (L.lanyard) { line(c, -4, -86, 6, -64, L.lanyard, 2); box(c, 3, -66, 9, 12, '#fff', 1); }
-    if (!L.skirt) box(c, -bw, -42, bw * 2, 5, shade(pants, -0.3), 2);
+    if (!L.skirt && !nude) box(c, -bw, -42, bw * 2, 5, shade(pants, -0.3), 2);
     // krk + hlava
     box(c, -3, -92, 8, 8, shade(skin, -0.1));
     circ(c, 2, -104, 15, skin);
@@ -2459,7 +2749,7 @@ const Draw = (() => {
       default: hairTop();
     }
     // obličej
-    const blink = Math.floor(t * 10 + (o.seed || 0) * 13) % 37 === 0;
+    const blink = o.lie || Math.floor(t * 10 + (o.seed || 0) * 13) % 37 === 0; // kdo leží, spí
     if (blink) line(c, 7, -105, 12, -105, '#222', 1.5); else circ(c, 9.5, -105, 2, '#222');
     line(c, 6, -111, 13, -112, shade(hairC, 0.1), 2);
     circ(c, 16.5, -101, 2.5, shade(skin, -0.1));
@@ -2474,6 +2764,7 @@ const Draw = (() => {
       c.strokeStyle = L.headphones; c.lineWidth = 3.5; c.beginPath(); c.arc(0, -106, 19, Math.PI * 1.05, Math.PI * 1.95); c.stroke();
       box(c, -9, -110, 9, 15, L.headphones, 4);
     }
+    if (L.headband) { box(c, -13, -114, 30, 5, L.headband, 2); line(c, -12, -111, -20, -100, L.headband, 2.5); line(c, -12, -111, -17, -98, L.headband, 2.5); }
     if (L.cap) {
       c.fillStyle = L.cap; c.beginPath(); c.arc(1, -108, 16, Math.PI, Math.PI * 2); c.closePath(); c.fill();
       box(c, 6, -111, 20, 5, shade(L.cap, -0.2), 2);
@@ -2500,7 +2791,7 @@ const Draw = (() => {
       box(c, mx - 9, my - 11, 18, 5, '#3d7ab8', 2);
       for (let i = -3; i <= 3; i++) line(c, mx + i * 2.6, my - 7, mx + i * 3.4 + sweep * 3, my + 1, '#ece7da', 2.4);
     }
-    line(c, 2, -80, hx, hy, sleeve, 8);
+    line(c, 2, -80, hx, hy, sleeve, armW);
     circ(c, hx, hy + 2, 4.5, skin);
     if (o.eat && o.sit === 'side' && !o.talking) line(c, hx, hy + 2, hx + 9, hy - 5, '#bfc4c9', 2);
     if (L.club && !o.holding) { const bx = 24 + swing, by = -3; line(c, hx, hy + 2, bx, by, '#c9ccd1', 2.5); box(c, bx - 3, by - 3, 14, 5, '#4a4f57', 1); }
@@ -2524,6 +2815,11 @@ const Draw = (() => {
       for (let i = 0; i < 3; i++) { const k = (t * 0.9 + i / 3) % 1; circ(c, -14 + i * 4, -44 + k * 42, 1.8, `rgba(90,160,230,${0.85 * (1 - k)})`); }
     }
     c.restore();
+    // spáč: nad hlavou stoupají „z“
+    if (o.lie) for (let i = 0; i < 3; i++) {
+      const k = (t * 0.35 + i / 3 + (o.seed || 0)) % 1;
+      text(c, 'z', x + hs * 118 * s + k * 16, y - 30 - k * 46, 9 + k * 9, `rgba(255,255,255,${0.8 * (1 - k)})`, 'center', 800);
+    }
   }
 
   /** Sedící postava zezadu (u monitoru, zády k divákovi): trup a hlava, nohy schová židle a stůl. */
@@ -2563,6 +2859,7 @@ const Draw = (() => {
       default: full();
     }
     if (L.headphones) { c.strokeStyle = L.headphones; c.lineWidth = 3.5; c.beginPath(); c.arc(0, -106, 18, Math.PI, Math.PI * 2); c.stroke(); box(c, -21, -111, 7, 15, L.headphones, 3); box(c, 14, -111, 7, 15, L.headphones, 3); }
+    if (L.headband) { box(c, -16, -114, 32, 5, L.headband, 2); line(c, 0, -111, -4, -98, L.headband, 2.5); line(c, 0, -111, 4, -98, L.headband, 2.5); }
     if (L.cap) { c.fillStyle = L.cap; c.beginPath(); c.arc(0, -108, 16, Math.PI, Math.PI * 2); c.closePath(); c.fill(); box(c, -5, -105, 10, 4, shade(L.cap, -0.25), 2); }
     if (L.glasses) { const gc = L.glasses === true ? '#222' : L.glasses; line(c, -16, -106, -13, -103, gc, 1.4); line(c, 16, -106, 13, -103, gc, 1.4); }
     c.restore();
@@ -2635,5 +2932,13 @@ const Draw = (() => {
     c.restore();
   }
 
-  return { PROPS, person, devil, shade, mix, box, ell, circ, line, text, rr, sky, mug };
+  /** Sněžení přes celou místnost (board při pařbě): vločky „cukru“ padají a vlní se. */
+  function snow(c, t, w, h, n = 340) {
+    for (let i = 0; i < n; i++) {
+      const sp = 40 + (i * 53) % 60, k = ((t * sp) / h + (i * 0.6180339) % 1) % 1;
+      const px = ((i * 977.3) % w) + Math.sin(t * 1.3 + i) * 18, py = k * h;
+      circ(c, px, py, 1.4 + (i % 4) * 0.8, `rgba(255,255,255,${0.55 + (i % 3) * 0.15})`);
+    }
+  }
+  return { PROPS, person, devil, shade, mix, box, ell, circ, line, text, rr, sky, mug, snow };
 })();

@@ -30,7 +30,7 @@
  */
 const FLOORS = [
   { label: '6', room: 'marketing', name: 'Marketing', desc: 'Marketingové oddělení. Dog friendly: psi, generace Z a ring lighty.' },
-  { label: '5', room: 'boss_ante', name: 'Vedení společnosti', desc: 'Ředitel Vrána a jeho asistentka. Koberec, golf, vize.' },
+  { label: '5', room: 'boss_ante', name: 'Vedení společnosti', desc: 'Ředitel Vrána, jeho asistentka a board. Koberec, golf, vize.' },
   { label: '4', room: 'ucetni', name: 'Účtárna', desc: 'Účetní oddělení. Počítadla, faktury, treska.' },
   { label: '3', room: 'meet_hall', name: 'Zasedací patro', desc: 'Meetingová místnost a místnost pohody. Porady út–čt v 9:00' },
   { label: '2', room: 'office', name: 'Front office', desc: 'Front office, kukaň vedoucího, kuchyňka, automat na sladkosti' },
@@ -70,7 +70,7 @@ function robocow(o) {
   const walkFull = cycleLook(o.id + '_full', [`${o.label} nese balík. Kam, to neví ani ona. Ale jde tam s naprostým sebevědomím.`, salary]);
   const walkEmpty = cycleLook(o.id + '_empty', [`${o.label} se vrací pro další balík. Přešlapuje i za chůze.`, salary]);
   const rogueLook = cycleLook(o.id + '_rogue', [
-    `${o.label} od Blostl Dynamics. Bliká rudě, dupe a vrhá se po ostatních kravách. Něco v ní ruplo.`,
+    `${o.label} od Blostl Dynamics. Evidentně pošahaná kráva. Bliká rudě, dupe a vrhá se po ostatních kravách.`,
     'Porouchaná kráva. Kdykoli se jiná kráva přiblíží, vyrazí proti ní. Teritoriální chování. Jako Dušan na poradě.',
     'Na boku nálepka „Blostl Dynamics – záruka 24 měsíců“. Pod tím fixou: „Skončila včera.“',
   ]);
@@ -82,8 +82,18 @@ function robocow(o) {
     ...o, type: 'robocow', x: o.x1, verb: 'Prozkoumat',
     name: o.mode === 'rogue' ? 'Porouchaná kráva' : 'Robotická kráva',
     rage: o.mode === 'rogue' ? '*nakopne porouchanou krávu* Ty plechová potvoro! Kvůli tobě stojí celá expedice!' : '*nakopne krávu* Ty plechová krávo! Kvůli tobě nemám třináctej plat!',
-    look: () => {
-      if (o.mode === 'rogue') return rogueLook();
+    // porouchaná kráva + dojicí zařízení od Vlasty = minihra s dojením (Milk v apps.js)
+    onItem: o.mode === 'rogue' ? (g, item) => {
+      if (item !== 'dojicka' || g.f('q_stock') !== 3) return false;
+      Milk.open(milkDone); return 'keep';
+    } : undefined,
+    look: (g) => {
+      if (o.mode === 'rogue') {
+        if (g) g.set('cow_seen');
+        if (g && g.f('q_stock') >= 3) return g.has('dojicka') ? `${o.label} pořád řádí. Vlastinu vakuovou pumpu mám. Teď jen krávu chytit za vemeno.`
+          : `${o.label} pořád řádí. Podle manuálu ji mám podojit. Dojicí zařízení prý leží na stole Vlasty.`;
+        return rogueLook();
+      }
       if (o.mode === 'scared') return scaredLook();
       const s = (cow.pose || {}).state;
       if (s === 'tipping' || s === 'fallen' || s === 'rising') return 'Kráva leží na zádech a hrabe nohama do vzduchu. Za chvíli se zvedne. Jako každé pondělí.';
@@ -171,6 +181,128 @@ const heightTestNodes = () => {
 const ROOF_ASK = { text: 'Jak se dostanu na střechu?', if: (g) => g.f('q_rain') === 2 && !g.f('roof_asked'), do: (g) => g.set('roof_asked'),
   reply: 'Přes kancelář pana ředitele je heliport. Ale tam vás nepustí, tam nesmím ani já. Jinak nevím. Já jsem vodník, ne horolezec. Teda… správce.' };
 
+/**
+ * Board (5. patro, dveře z předsíně ředitele): nikdo z místnosti neodchází, jen se po půlhodinách přesouvá
+ * mezi svým stolem, barem, kulečníkem a stolkem s „cukrem“. spots = [{ x, y, sit?, face?, say? }], phase = posun v kolečku.
+ */
+const boardRoam = (spots, phase = 0) => Array.from({ length: 48 }, (_, i) => {
+  const s = spots[(i + phase) % spots.length];
+  return { at: i * 0.5, room: 'board', x: s.x, y: s.y, ...(s.sit ? { sit: s.sit } : {}), ...(s.face ? { face: s.face } : {}), ...(s.say ? { say: s.say } : {}) };
+});
+/** Místa v boardu: u baru, u stolku s „cukrem“ a u kulečníku. */
+const BOARD_BAR = (x) => ({ x, y: 525, face: -1 });
+const BOARD_COKE = (x, say) => ({ x, y: 624, face: 1, say });
+const BOARD_POOL = (x, face) => ({ x, y: 690, face });
+/** Člen boardu, který v pátek chodí na poradu vyššího managementu (Sýkorová, Holub): jinak board. */
+const boardWithParty = (roam, seat) => (g) => (partyToday(g)
+  ? [...roam.filter((e) => e.at < 8.9), { at: 8.9, room: 'meeting', ...seat }, ...roam.filter((e) => e.at >= 10.5)]
+  : roam);
+/** Dveře do boardu se otevřou, až má hráč vytištěný čínský manuál (hlavní quest 4). */
+const boardOpen = (g) => !!g.f('manual_taken');
+/** Sněžná pařba v boardu (hlavní quest 4): snow_day = den, kdy hráč naplnil sněžné dělo; snow_hangover = první den potom (nastaví onNewDay). */
+const snowOn = (g) => !!g.f('snow_day') && g.f('snow_day') === g.day;
+const hangover = (g) => !!g.f('snow_hangover') && g.f('snow_hangover') === g.day;
+/** Náplně do sněžného děla: pytel „cukru“ od Kouřila (1 000 Kč, druhý den) nebo pytel sypání od Ramba (zadarmo). */
+const BAGS = ['pytel_cukr', 'pytel_sypani'];
+const RAVE_SAY = ['*šňup*', 'SNĚŽÍ! BONUSY!', 'KPI!!!', '*plazí se a olizuje koberec*', 'Synergie!!!', 'EBITDA nahoru!', '*šňup šňup*', 'Diverzifikace!', 'Kdo má bankovku?!', 'Disrupce!', 'Jsem sněhulák kvartálu!'];
+const RAVE = {};
+/** Pařba: člen boardu každé 3 herní minuty vyrazí jinam po celé kanceláři (občas něco zařve). */
+const boardRave = (phase) => RAVE[phase] || (RAVE[phase] = Array.from({ length: 480 }, (_, i) => {
+  const k = (Math.imul(i + 1, 2654435761) ^ Math.imul(phase + 7, 40503)) >>> 0;
+  return { at: i * 0.05, room: 'board', x: 380 + k % 1900, y: 545 + (k >>> 12) % 150, ...((k >>> 20) % 3 === 0 ? { say: RAVE_SAY[(k >>> 8) % RAVE_SAY.length] } : {}) };
+}));
+/** Při pařbě se board chvílemi plazí po zemi (pomalu), jinak běhá (rychle). */
+const raveCrawl = (a) => Math.floor(G.time / 2.2 + a.seed) % 3 === 0;
+const raveSpeed = (g, a) => (snowOn(g) && a.room === 'board' ? (raveCrawl(a) ? 55 : 360) : 150);
+const ravePose = (g, a) => (snowOn(g) && a.room === 'board' && a.moving && raveCrawl(a) ? 'crawl' : null);
+/** Rozvrh člena boardu: ráno po pařbě leží na zemi, při pařbě běhá, jinak normální rozvrh. */
+const boardMode = (normal, lie, phase) => (g) => (hangover(g) ? [{ at: 0, room: 'board', ...lie, sit: 'lie' }]
+  : snowOn(g) ? boardRave(phase) : typeof normal === 'function' ? normal(g) : normal);
+/** Ráno po pařbě jen ve spodním prádle (a v ponožkách). */
+const hangLook = (look, extra) => (g) => (hangover(g) ? { skin: look.skin, hair: look.hair, hairStyle: look.hairStyle, glasses: look.glasses, lips: look.lips, mustache: look.mustache, belly: look.belly, shoes: '#f0f0f0', ...extra } : null);
+/** Po podojení krávy (minihra Milk v apps.js): kráva je v pořádku, licence se vyskladní. */
+const milkDone = (g) => {
+  g.set('cow_fixed'); g.set('q_stock', 4); g.take('dojicka'); mainQuestDone(g);
+  g.toast('Hlavní quest 4 hotový ✔ Kráva podojena.');
+  if (g.npcRoom('rambo') === 'sklad') g.dialog('rambo', 'rambo', 'milked');
+  else g.say('KRÁVA-2 se uklidnila a odjela pro balík. Za chvíli je ve skladu zase normální provoz. Teda normální na poměry skladu.');
+};
+
+/** Robotická kráva pro manuál (SVG). flip = vzhůru nohama (chyba tisku na obálce), nums = číslované popisky dílů. */
+const COW_SVG = (flip, nums) => `<svg class="pdf-fig" viewBox="0 0 240 140" xmlns="http://www.w3.org/2000/svg"><g${flip ? ' transform="rotate(180 120 70)"' : ''} stroke="#222" stroke-width="2">
+<path d="M44 52 q-18 4 -16 30 l-6 8" fill="none"/><rect x="18" y="88" width="9" height="6" fill="#999"/>
+<rect x="44" y="38" width="124" height="56" rx="14" fill="#fff"/>
+<path d="M62 42 q14 -6 24 6 q-4 16 -22 11 z M124 62 q15 -8 27 4 q-6 17 -25 12 z" fill="#222" stroke="none"/>
+<line x1="64" y1="38" x2="64" y2="20"/><circle cx="64" cy="17" r="4" fill="#e74c3c"/>
+<circle cx="104" cy="44" r="6" fill="#e74c3c"/>
+<rect x="158" y="24" width="48" height="38" rx="10" fill="#fff"/><path d="M166 24 l-7 -12 M198 24 l7 -12" stroke-width="3"/>
+<circle cx="191" cy="38" r="4.5" fill="#e74c3c"/><rect x="194" y="47" width="12" height="11" rx="3" fill="#f4b6c2"/>
+<path d="M92 94 q12 18 26 0 z" fill="#f4b6c2"/><path d="M98 100 v7 M105 102 v7 M112 100 v7" />
+<rect x="58" y="94" width="12" height="24" fill="#aaa"/><rect x="78" y="94" width="12" height="24" fill="#aaa"/><rect x="124" y="94" width="12" height="24" fill="#aaa"/><rect x="144" y="94" width="12" height="24" fill="#aaa"/>
+<rect x="50" y="116" width="46" height="12" rx="6" fill="#555"/><rect x="116" y="116" width="46" height="12" rx="6" fill="#555"/></g>
+${nums ? [[64, 17, 30, 12, 1], [104, 44, 104, 6, 2], [191, 38, 226, 30, 3], [105, 106, 105, 136, 4], [139, 122, 190, 130, 5], [24, 88, 10, 120, 6]].map(([x1, y1, x2, y2, n]) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#c0392b" stroke-width="1"/><circle cx="${x2}" cy="${y2}" r="7" fill="#c0392b"/><text x="${x2}" y="${y2 + 3.5}" font-size="10" font-weight="700" fill="#fff" text-anchor="middle" font-family="sans-serif">${n}</text>`).join('') : ''}</svg>`;
+const PDF_HEAD = '<div class="pdf-head"><span>BLOSTL DYNAMICS</span><span>BD-3000 用户手册 V7.3.2</span></div>';
+/** Čínský manuál k robotickým kravám (terminál ve skladu), 12 stran. Podstatná věta je v tabulce poruch (kap. 7):
+ *  „如果奶牛卡住或者发疯，必须给它挤奶。“ = „Pokud se kráva zasekne nebo zešílí, je nutné ji podojit.“ Jak se dojí, manuál neříká. */
+const MANUAL_PAGES = [
+  `<div class="pdf-cover"><div class="pdf-logo">BLOSTL DYNAMICS</div><div class="pdf-big">机器奶牛 BD-3000</div><div class="pdf-sub">用户手册 · 安装、操作与维护</div>${COW_SVG(true)}
+   <p class="pdf-small">型号：BD-3000 / BD-3000P　　版本：V7.3.2　　文件编号：BD-UM-3000-CN</p>
+   <p class="pdf-small">请在使用前仔细阅读本手册，并妥善保管以备将来参考。</p><p class="pdf-small">深圳制造</p></div>`,
+  `${PDF_HEAD}<h2>目录</h2><ol class="pdf-toc">
+   <li>1　安全须知<span></span>3</li><li>2　产品概述<span></span>4</li><li>3　技术参数<span></span>5</li><li>4　安装与开机<span></span>6</li><li>5　日常操作<span></span>7</li>
+   <li>6　指示灯与声音<span></span>8</li><li>7　故障排除<span></span>9</li><li>8　维护与保养<span></span>10</li><li>9　保修条款<span></span>11</li><li>10　联系方式<span></span>12</li></ol>
+   <h3>前言</h3><p>感谢您选择 Blostl Dynamics 机器奶牛。BD-3000 是一款智能物流奶牛，可以自动把货物运送给客户，不需要司机，不需要休息，也不需要工资。</p>
+   <p>本手册包含安全使用本产品所需的全部信息。如果本手册中的信息与奶牛的实际行为不同，以奶牛为准。</p>`,
+  `${PDF_HEAD}<h2>1　安全须知</h2><p>使用奶牛之前，请阅读以下所有警告。不遵守这些警告可能导致人身伤害、财产损失或奶牛情绪低落。</p>
+   <div class="pdf-warn">⚠ 警告<ul><li>请勿骑乘奶牛。奶牛不是交通工具。</li><li>请勿给奶牛喂食真正的草。</li><li>请勿在奶牛附近吸烟。电池可能会爆炸。</li>
+   <li>儿童、孕妇和销售人员必须在监督下使用奶牛。</li><li>如果奶牛发出“哞”以外的声音，请立即远离。</li><li>请勿让奶牛观看电视。</li><li>奶牛不防水。请勿在雨中使用。</li></ul></div>
+   <div class="pdf-danger">⚡ 危险：高压！打开电池舱之前，必须先关闭奶牛。</div>
+   <p>请勿拆卸奶牛。奶牛内部没有用户可以维修的零件。奶牛内部也没有牛。</p>`,
+  `${PDF_HEAD}<h2>2　产品概述</h2>${COW_SVG(false, true)}
+   <table class="pdf-table"><tr><td>① 天线（GPS）</td><td>② 红色电源按钮</td></tr><tr><td>③ 眼部传感器</td><td>④ 挤奶接口</td></tr><tr><td>⑤ 履带</td><td>⑥ 充电线（尾巴）</td></tr></table>
+   <p>BD-3000 每天最多可以运送 2000 个包裹。奶牛会自己找到客户，到达后会发出一声“哞”。</p><p>奶牛的外观仅供参考。实际产品可能更像奶牛，也可能更不像奶牛。</p>`,
+  `${PDF_HEAD}<h2>3　技术参数</h2><table class="pdf-table">
+   <tr><th>项目</th><th>参数</th></tr><tr><td>型号</td><td>BD-3000</td></tr><tr><td>重量</td><td>680 公斤</td></tr><tr><td>最大载重</td><td>250 公斤</td></tr>
+   <tr><td>电池</td><td>48 V 锂电池（可拆卸）</td></tr><tr><td>续航时间</td><td>8 小时（理论上）</td></tr><tr><td>充电时间</td><td>12 小时</td></tr><tr><td>最高速度</td><td>3 公里/小时</td></tr>
+   <tr><td>导航</td><td>GPS + 嗅觉传感器</td></tr><tr><td>噪音</td><td>85 分贝（“哞”）</td></tr><tr><td>工作温度</td><td>−10 °C 至 +40 °C</td></tr><tr><td>防水等级</td><td>IPX0</td></tr>
+   <tr><td>认证</td><td>CE（中国出口）</td></tr><tr><td>软件版本</td><td>MooOS 2.1.7</td></tr></table><p class="pdf-small">技术参数如有更改，恕不另行通知。奶牛也不会通知您。</p>`,
+  `${PDF_HEAD}<h2>4　安装与开机</h2><ol>
+   <li>打开包装箱。请勿使用刀具，奶牛可能会受伤。</li><li>从包装箱中取出奶牛。需要四个人。</li><li>连接充电线，充电十二小时。</li>
+   <li>按住背部的红色按钮三秒钟。</li><li>等待奶牛发出“哞”的声音。如果没有声音，请重复第 4 步。</li><li>使用手机应用程序“MooLink”设置客户地址。</li></ol>
+   <div class="pdf-warn">注意：首次开机时，奶牛需要大约四十分钟下载更新。更新期间请勿关闭奶牛。进度停在 99% 是正常现象。</div>`,
+  `${PDF_HEAD}<h2>5　日常操作</h2><h3>5.1　装货</h3><p>把包裹放在奶牛背上。最多 250 公斤。请勿超载。奶牛会记住。</p>
+   <h3>5.2　发货</h3><p>按两下红色按钮，奶牛就会出发。请勿站在奶牛前面。</p>
+   <h3>5.3　返回</h3><p>送货以后，奶牛会自动返回仓库。如果奶牛没有返回，可能是它找到了更好的工作。</p>
+   <h3>5.4　多头奶牛</h3><p>多头奶牛可以一起工作。请勿让奶牛排队太久，它们会生气。奶牛之间会自动建立等级制度。</p>`,
+  `${PDF_HEAD}<h2>6　指示灯与声音</h2><table class="pdf-table"><tr><th>信号</th><th>含义</th></tr>
+   <tr><td>绿灯</td><td>正常工作</td></tr><tr><td>黄灯</td><td>电量低</td></tr><tr><td>红灯</td><td>故障</td></tr><tr><td>红灯闪烁</td><td>奶牛卡住或者发疯（见第 7 章）</td></tr>
+   <tr><td>紫灯</td><td>未知。请联系客服。</td></tr><tr><td>一声“哞”</td><td>已到达客户</td></tr><tr><td>两声“哞”</td><td>已返回仓库</td></tr>
+   <tr><td>连续“哞”</td><td>奶牛不高兴</td></tr><tr><td>唱歌</td><td>不可能。请立即联系客服。</td></tr></table>`,
+  `${PDF_HEAD}<h2>7　故障排除</h2><table class="pdf-table"><tr><th>问题</th><th>可能原因</th><th>解决方法</th></tr>
+   <tr><td>奶牛不动</td><td>电池没电</td><td>充电十二小时</td></tr><tr><td>奶牛走错方向</td><td>GPS 信号弱</td><td>把奶牛转过来</td></tr>
+   <tr><td>奶牛一直“哞”</td><td>软件错误</td><td>重新启动奶牛</td></tr><tr><td>奶牛推开其他奶牛</td><td>等级制度</td><td>正常现象</td></tr>
+   <tr class="hl"><td>奶牛卡住或者发疯</td><td>未知</td><td>必须给它挤奶</td></tr><tr><td>奶牛跑到街上</td><td>自由意志</td><td>联系当地警察</td></tr>
+   <tr><td>奶牛在唱歌</td><td>不可能</td><td>立即联系客服</td></tr></table>
+   <div class="pdf-danger">重要：如果奶牛卡住或者发疯，必须给它挤奶。请勿踢奶牛。</div>`,
+  `${PDF_HEAD}<h2>8　维护与保养</h2><table class="pdf-table"><tr><th>周期</th><th>工作</th></tr>
+   <tr><td>每天</td><td>用湿布擦拭眼部传感器。</td></tr><tr><td>每周</td><td>检查履带，清除口香糖和文件。</td></tr>
+   <tr><td>每月</td><td>对奶牛说几句好话。研究表明，这可以延长电池寿命。</td></tr><tr><td>每年</td><td>更换电池。旧电池请交给专业回收点，不要扔进生物垃圾桶。</td></tr></table>
+   <p>请勿使用酒精清洁奶牛。奶牛会醉。</p><p>如果奶牛长时间不使用，请把它放在干燥、凉爽、没有其他奶牛的地方。</p>`,
+  `${PDF_HEAD}<h2>9　保修条款</h2><div class="pdf-stamp">保修已过期</div><p><b>保修期：自购买之日起 24 个月。</b></p><div class="pdf-legal">
+   <p>9.1　以下情况不在保修范围内：奶牛被骑乘；奶牛被喂食真正的草；奶牛被用于团队建设活动；奶牛被升职；奶牛被要求加班。</p>
+   <p>9.2　Blostl Dynamics 对奶牛的任何行为、情绪或政治观点不承担责任。</p><p>9.3　如需维修，请将奶牛寄回深圳。运费由客户承担。包装费由客户承担。奶牛的心理治疗费用由客户承担。</p>
+   <p>9.4　本手册的中文版本为唯一有效版本。其他语言的版本不存在。</p><p>9.5　打开奶牛的包装即表示您同意本条款以及本公司将来发布的所有条款。</p>
+   <p>9.6　本公司保留随时修改本条款的权利，无需通知客户、奶牛或任何其他人。如本条款的任何部分被认定无效，其余部分仍然有效，奶牛也仍然有效。</p></div>`,
+  `${PDF_HEAD}<h2>10　联系方式</h2><p><b>Blostl Dynamics（深圳）有限公司</b></p><p>客户服务热线：400-MOO-3000</p>
+   <p>工作时间：周一至周五 9:00–17:00（北京时间）。机器人客服二十四小时在线，但不会回答问题。</p>
+   <svg class="pdf-qr" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect width="21" height="21" fill="#fff"/>${[[0, 0], [14, 0], [0, 14]].map(([x, y]) => `<rect x="${x}" y="${y}" width="7" height="7" fill="#111"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" fill="#111"/>`).join('')}${Array.from({ length: 441 }, (_, i) => [i % 21, i / 21 | 0]).filter(([x, y]) => !((x < 8 && y < 8) || (x > 12 && y < 8) || (x < 8 && y > 12)) && ((x * 37 + y * 91 + x * y * 13) % 7) < 3).map(([x, y]) => `<rect x="${x}" y="${y}" width="1" height="1" fill="#111"/>`).join('')}</svg>
+   <p class="pdf-small" style="text-align:center">扫描二维码观看视频教程（视频正在制作中）</p><p class="pdf-small" style="text-align:center;margin-top:40px">© 2019 Blostl Dynamics. 保留所有权利。深圳制造。</p>`,
+];
+/** Tisk manuálu z terminálu (ikona na ploše i tlačítko Tisk ve čtečce PDF). */
+const MANUAL_PRINT = (g) => (g.f('manual_sent')
+  ? { title: 'Tisk', text: 'Manual_KRAVA_BD3000.pdf už je ve frontě. Tiskárna na front office hlásí: „Tisknu.“ Říká to od rána.' }
+  : { title: 'Tisk', text: 'Manual_KRAVA_BD3000.pdf (12 stran)\nTiskárna: FRONT OFFICE (2. patro) – jediná tiskárna v síti.\n\nOdesláno. Tiskárna hlásí: „V pořádku.“ Což u ní nic neznamená.',
+    then: (g2) => { if (!g2.f('manual_sent')) { g2.set('manual_sent'); g2.toast('Manuál odeslán na tiskárnu na front office 🖨️'); } } });
 /** Kantýna v 1. patře: v přesčasu (a bez Terky) je zavřeno. */
 const canteenClosed = (g) => afterHours(g) || g.npcRoom('terka') !== 'hr_hall';
 /**
@@ -1010,12 +1142,12 @@ const accGossipWin = (id) => (g) => {
 };
 
 /** Vendula: většinu hodiny sedí u počítače, mezitím zalévá kytku, dělá si kafe, upravuje se, rovná polštáře. */
-const VEN_DESK = { room: 'boss_ante', x: 600, y: 506, sit: 'back' };
+const VEN_DESK = { room: 'boss_ante', x: 900, y: 506, sit: 'back' };
 const VEN_ERRANDS = [
-  { room: 'boss_ante', x: 1150, y: 640, face: 1, say: '*zalévá kytku* Tak, Fikusko. Aspoň ty tu rosteš podle plánu.' },
-  { room: 'boss_ante', x: 1170, y: 440, face: 1, say: '*mačká tlačítko* Třetí kafe. Pan ředitel nesmí vědět, že čtvrté.' },
-  { room: 'boss_ante', x: 875, y: 430, face: 1, say: '*upraví si rtěnku v zrcátku na dvířkách skříně*' },
-  { room: 'boss_ante', x: 420, y: 600, face: -1, say: '*srovná polštáře na pohovce* Kdo tu zase seděl? Návštěvy nemáme od roku 2016.' },
+  { room: 'boss_ante', x: 1450, y: 640, face: 1, say: '*zalévá kytku* Tak, Fikusko. Aspoň ty tu rosteš podle plánu.' },
+  { room: 'boss_ante', x: 1470, y: 440, face: 1, say: '*mačká tlačítko* Třetí kafe. Pan ředitel nesmí vědět, že čtvrté.' },
+  { room: 'boss_ante', x: 1175, y: 430, face: 1, say: '*upraví si rtěnku v zrcátku na dvířkách skříně*' },
+  { room: 'boss_ante', x: 720, y: 600, face: -1, say: '*srovná polštáře na pohovce* Kdo tu zase seděl? Návštěvy nemáme od roku 2016.' },
 ];
 const vendulaDay = (g) => {
   const s = [];
@@ -1115,6 +1247,42 @@ const GAME_DATA = {
     return true;
   },
 
+  /**
+   * TESTOVÁNÍ: skoky do připravených bodů hry (klávesa F4 nebo tlačítko v konzoli F2). apply(s) dostane čerstvý stav
+   * (newState) a nastaví ho tak, jako by hráč hrál normálně až sem; engine pak zavolá onNewDay jako při novém ránu.
+   */
+  jumps: {
+    // čtvrtek ráno po telefonátu s Kalousem: Dušan si hráče zavolá a pošle ho do skladu (začátek hlavního questu 4)
+    q4: {
+      name: 'Před hlavním questem 4',
+      apply(s) {
+        s.day = 4; s.minutes = 60; // čtvrtek 8:00, recepce
+        s.inv = ['badge'];
+        s.stats = { ...s.stats, stress: 2 };
+        Object.assign(s.flags, {
+          money: START_MONEY + REWARD.report + REWARD.reportColors - PRICE.coffee,
+          // den 1: recepce, HR, Dušan, zaškolení (Franta prozradil heslo po lichotce)
+          met_dana: true, onboarded: true, onb_box_given: true, desk_seen: true, fr_refused: true, gossip_franta: true,
+          know_pass: true, franta_told: true, login_player: true, onb_watched: true, q_onb: 2, onb_day: 1, onb_start: 9, ceo_access: true, mug_found: true,
+          // den 2: report (fotka šéfa IT na skener, ticket a kafe, korporátní barvy od Báry, odevzdáno včas)
+          q_report: 2, report_due: 2, pc_fixed: true, pc_broken_seen: true, helpdesk_done: true, scanner_tried: true, photo_taken: true,
+          it_door_open: true, it_door_by: 'photo', it_hall_seen: true, it_laughed: true, it_restart_order: true, it_restart_done: true, it_ready: true,
+          insider: true, report_written: true, report_colors: true, report_old: false, print_sent: true, printer_fixed: true, report_taken: true,
+          report_done_day: 2, rw_report: true, rw_report_colors: true,
+          // den 3: velký obchodní případ (cigareta s Navrátilem, šuplík, aktualizace, zářivka, účtárna s treskou, sleva 10 %)
+          q_deal: 3, franta_sick_day: 3, deal_checked: true, rep_smoke_asked: true, rep_scene: 2, rep_result: 1, tools_ok: true,
+          screwdriver_taken: true, drawer_seen: true, drawer_open: true, login_franta: true, inquiry_found: true, upd_franta: 1, upd_said: true,
+          it_incident: true, bulb_task: true, bulb_shelf_checked: true, know_rep_pass: true, bulb_ordered: true, invoice_printed: true, invoice_taken: true,
+          floor_ucetni: true, ucetni_seen: true, inv_queue: true, boban_food_req: true, treska_taken: true, invoice_paid: true, package_taken: true,
+          bulb_fixed: true, att_read: true, deal_discount: 10, deal_call_day: 3,
+        });
+        for (const id of ['dana', 'ludmila', 'dusan', 'franta', 'jitka', 'radim', 'sarka', 'zdenek', 'kreativka', 'ajtak', 'kaja', 'mirek', 'sam', 'vitek',
+          'vendula', 'boss', 'navratil', 'terka', 'boban', 'ucetni1', 'ucetni2', 'ucetni3']) s.met[id] = true;
+        Object.assign(s.rel, { franta: 4, kreativka: 4, ajtak: 4, navratil: 4, boss: 4 });
+      },
+    },
+  },
+
   player: {
     name: 'José Ernando', // výchozí jméno – hráč si ho zadá při nové hře
     role: 'Nováček na front office',
@@ -1198,7 +1366,7 @@ const GAME_DATA = {
       juniori: { name: 'Junioři', leader: 'franta', members: ['sarka', 'kreativka'], rival: 'matadori' },
       it: { name: 'IT', leader: 'ajtak', members: ['kaja', 'mirek', 'sam', 'vitek'] },
       ucetni: { name: 'Účtárna', leader: 'ucetni2', members: ['ucetni1', 'ucetni3', 'boban'] },
-      vedeni: { name: 'Vyšší management', leader: 'boss', members: ['ajtak', 'sykorova', 'holub'] },
+      vedeni: { name: 'Vyšší management', leader: 'boss', members: ['ajtak', 'sykorova', 'holub', 'cmo', 'cto', 'vlasta'] },
     },
     links: [
       ['boss', 'vendula', 0.5], ['vendula', 'boss', 0.5],
@@ -1294,6 +1462,14 @@ const GAME_DATA = {
     invoice: { name: 'Faktura za zářivku', icon: '🧾', desc: 'ElektroPajzl s.r.o. – 1× zářivka 120 cm (pěstební spektrum). K proplacení v účtárně.' },
     food: { name: 'Krabička s řízkem', icon: '🍱', desc: 'Z lednice v kuchyňce. Na víčku fixou: „L. ZAHOŘKLÁ – NESAHAT. Řízky mám spočítané.“ Pro dobrou věc. Snad.' },
     treska: { name: 'Včerejší treska', icon: '🐟', desc: 'Zbytek tresky ze včerejška v alobalu, od Terky z kantýny. Voní… výrazně. Pro Bobana.' },
+    pytel_cukr: { name: 'Pytel „cukru“', icon: '🎒', desc: 'Pytel bílého prášku od pana Kouřila. Na pytli fixou „CUKR“. Stál tisícovku. Na cukr dost drahý.',
+      svg: '<svg class="inv-svg" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M12 12 Q9 22 10 32 Q20 37 30 32 Q31 22 28 12 Z" fill="#f4f1ea" stroke="#b9b3a6"/><path d="M13 12 L16 6 L24 6 L27 12 Z" fill="#e8e3d8" stroke="#b9b3a6"/><rect x="15" y="9" width="10" height="3" fill="#8a6a4a"/><text x="20" y="25" font-size="6.5" font-weight="800" text-anchor="middle" fill="#2c3e50" font-family="sans-serif">CUKR</text></svg>' },
+    pytel_sypani: { name: 'Pytel sypání', icon: '🎒', desc: 'Pytel od Ramba. Směs steroidů, kreatinu, prášku do pečiva a něčeho, co v popisu zboží nebylo. Na pytli čínské znaky a svalnatá kráva.',
+      svg: '<svg class="inv-svg" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><path d="M12 12 Q9 22 10 32 Q20 37 30 32 Q31 22 28 12 Z" fill="#c0392b" stroke="#7b241c"/><path d="M13 12 L16 6 L24 6 L27 12 Z" fill="#a93226" stroke="#7b241c"/><rect x="15" y="9" width="10" height="3" fill="#f1c40f"/><text x="20" y="22" font-size="7" font-weight="800" text-anchor="middle" fill="#f1c40f">肌肉</text><circle cx="20" cy="28" r="3.5" fill="#fff"/><circle cx="18.5" cy="27.5" r="1" fill="#222"/></svg>' },
+    dojicka: { name: 'Dojicí zařízení', icon: '🧴', desc: 'Vakuová pumpa s hadičkou a přísavkou ze stolu Vlasty. K čemu ji Vlasta používá, radši nevědět. Prý je „univerzální“.',
+      svg: '<svg class="inv-svg" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="12" width="12" height="20" rx="4" fill="rgba(200,228,242,.85)" stroke="#7fa6b8"/><rect x="10" y="7" width="8" height="6" rx="2" fill="#2b2b2b"/><path d="M20 22 C26 22 26 30 31 30" fill="none" stroke="#2b2b2b" stroke-width="2"/><ellipse cx="32" cy="30" rx="4" ry="5" fill="#e84393"/><ellipse cx="14" cy="36" rx="7" ry="2" fill="rgba(0,0,0,.25)"/></svg>' },
+    manual_cn: { name: 'Čínský manuál ke kravě', icon: '📑', desc: 'Vytištěný manuál Blostl Dynamics k robotickým kravám. Dvanáct listů, sepnutých kancelářskou sponkou, ještě teplých z tiskárny. Celý čínsky. Rozumíš jen obrázku krávy. Vzhůru nohama.',
+      svg: '<svg class="inv-svg" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect x="9" y="8" width="21" height="27" rx="1" fill="#d6d6cf" stroke="#9a9a92" stroke-width=".6" transform="rotate(-11 20 21)"/><rect x="9" y="8" width="21" height="27" rx="1" fill="#e9e9e3" stroke="#a5a59d" stroke-width=".6" transform="rotate(7 20 21)"/><rect x="10" y="7" width="21" height="27" rx="1" fill="#fff" stroke="#a5a59d" stroke-width=".7"/><rect x="13" y="10" width="9" height="3" fill="#c0392b"/><path d="M13 16h15M13 19h12M13 22h15M13 25h10M13 28h14" stroke="#4a4a4a" stroke-width="1.2"/><path d="M14 4.5v8.5a2 2 0 0 0 4 0V6.5" fill="none" stroke="#7f8890" stroke-width="1.4" stroke-linecap="round"/></svg>' },
     barel: { name: 'Prázdný barel', icon: '🛢️', desc: 'Prázdný barel na vodu (19 l) od pana Česílka. Napustit ho jde z nádrže na střeše.' },
     barel_plny: { name: 'Barel se šedou vodou', icon: '💧', desc: 'Barel plný šedé vody z nádrže na střeše. Těžký. Trochu voní holubem. Pro Richarda.' },
     osvedceni: { name: 'Osvědčení o školení', icon: '📜', desc: 'Osvědčení o absolvování školení speciálního horolezeckého vybavení. Razítko, podpis, Zahořklá.' },
@@ -1476,7 +1652,7 @@ const GAME_DATA = {
       floor: { type: 'concrete', color: '#8f9499', color2: '#8a8f94' },
       objects: [
         { id: 'door_sklad_kurarna', type: 'rollgate', x: 200, y: 300, sign: 'KUŘÁRNA', inside: 'outside', to: 'kurarna', name: 'Rampa ven (kuřárna)', verb: 'Jít' },
-        { type: 'sign', x: 660, y: 150, w: 280, text: 'SKLAD A LOGISTIKA', color: '#d35400', name: 'Cedule', look: 'Sklad a logistika. Lidskou obsluhu zrušila optimalizace. Zůstal jen pan Bedna. A cedule.' },
+        { type: 'sign', x: 660, y: 150, w: 280, text: 'SKLAD A LOGISTIKA', color: '#d35400', name: 'Cedule', look: 'Sklad a logistika. Lidskou obsluhu zrušila optimalizace. Zůstal jen pan Bedna, skladník Rambo a cedule.' },
         { type: 'sign', x: 1100, y: 150, w: 300, text: 'DNÍ BEZ PÁDU KRÁVY: 0', color: '#27ae60', name: 'Počítadlo', look: 'Tabule „Dní bez pádu krávy“. Nula. Přepisuje se každý den. Někdy dvakrát.' },
         { type: 'poster', x: 1580, y: 225, w: 190, lines: ['ROBOTIZACE', 'investice do budoucnosti', '(místo 13. platu)'], color: '#2c3e50', name: 'Plakát',
           look: 'Plakát z porady o robotizaci: „Investice do budoucnosti (místo 13. platu).“ Pod tím fixou: „Kráva má víc dovolené než já.“' },
@@ -1495,6 +1671,8 @@ const GAME_DATA = {
         // stůl manažera skladu Emila Bedny hned u vrat (Emil stojí za ním a kouří)
         { type: 'desk', x: 470, y: 610, monitors: 1, monOffset: 48, papers: true, mug: '#7f8c8d', name: 'Stůl manažera skladu',
           look: 'Výdejky, dodací listy a popelník z víčka od barelu. Na monitoru kamery skladu. Na jedné je vidět, jak kráva honí krávu.' },
+        // terminál skladu (heslo „bedna“ ví skladník Rambo): čínský manuál ke kravám
+        { id: 'sklad_terminal', type: 'terminal', x: 1000, y: 470, name: 'Terminál skladu', verb: 'Použít', pc: 'sklad' },
         // normální provoz (až bude kráva opravená – pokračování questu 4)
         robocow({ id: 'cow1', label: 'KRÁVA-1', x1: 560, x2: 1860, y: 600, rack: 'rack5', period: 26, hidden: cowBroken }),
         robocow({ id: 'cow2', label: 'KRÁVA-2', x1: 700, x2: 1500, y: 684, falls: true, fallSide: -1, period: 24, phase: 9, hidden: cowBroken }),
@@ -1781,10 +1959,14 @@ const GAME_DATA = {
         { type: 'plant', x: 1080, y: 362, name: 'Kytka', look: 'Umělá kytka. Jediná věc v kanceláři, která neumře.' },
         { id: 'printer', type: 'printer', x: 1330, y: 382, name: 'Tiskárna',
           jam: (g) => g.f('print_sent') && !g.f('printer_fixed'),
-          paperOut: (g) => g.f('printer_fixed') && !g.f('report_taken'),
+          paperOut: (g) => (g.f('printer_fixed') && !g.f('report_taken')) || (g.f('manual_sent') && !g.f('manual_taken')),
           onUse: (g) => {
             if (g.f('print_sent') && !g.f('printer_fixed')) { g.mod('stress', 1); return g.say('Bliká: „ZASEKNUTÝ PAPÍR V ZÁSOBNÍKU C“. Tahle tiskárna má jen zásobníky A a B.'); }
             if (g.f('printer_fixed') && g.f('print_sent') && !g.f('report_taken')) { g.give('report'); g.set('report_taken'); g.toast('Získáno: Čtvrtletní report 📄'); return g.say('Report je ještě teplý. Voní tonerem a úspěchem.'); }
+            if (g.f('manual_sent') && !g.f('manual_taken')) {
+              g.set('manual_taken'); g.give('manual_cn'); g.toast('Získáno: Čínský manuál ke kravě 📑');
+              return g.say('Z tiskárny vyjel manuál ke kravám. Pořád čínsky, jen teď na papíře. Kdo tu proboha umí čínsky? Vedení se v prezentacích chlubí „mezinárodním týmem“…');
+            }
             g.say('Tiskárna. Tiskne jen tehdy, když se nedíváš.');
           } },
         { type: 'stool', x: 1340, y: 565, color: '#4a6fa5' }, { type: 'stool', x: 1460, y: 565, color: '#4a6fa5' },
@@ -1919,31 +2101,35 @@ const GAME_DATA = {
     },
 
     // ===================== 3. PATRO – VEDENÍ =====================
-    // Předsíň ředitele: výtah (vlevo) | stůl asistentky | kancelář ředitele (vpravo)
+    // Předsíň ředitele: board (vlevo, palácové dveře) | výtah | stůl asistentky | kancelář ředitele | kávovar
     boss_ante: {
       name: 'Předsíň ředitele · 5. patro – vedení',
-      width: 1280,
+      width: 1580,
       ambience: ['lobby', 'hvac'],
       wall: { color: '#efe4ec', trim: '#cdb9c8' },
       floor: { type: 'carpet', color: '#6d7a8c', color2: '#677385' },
       objects: [
-        lift('boss_ante', 170),
-        { type: 'frame', x: 400, y: 215, name: 'Fotka', look: 'Ředitel Vrána podává ruku ministrovi. Ministr se tváří, že netuší, kdo to je.' },
-        { type: 'values', x: 600, y: 255, title: 'NAŠE HODNOTY', words: ['SÍLA', 'DISCIPLÍNA', 'CÍLEVĚDOMOST', 'PROFIT'], name: 'Firemní hodnoty', look: '„Naše hodnoty: Síla. Disciplína. Cílevědomost. Profit.“ Někdo tužkou připsal pod to drobně: „Lidi?“ A někdo jiný to vygumoval.' },
-        { type: 'calendar', x: 790, y: 250, name: 'Kalendář', look: 'Ředitelův kalendář. Pondělí: golf. Úterý: golf (networking). Středa: porada o golfu.' },
-        { id: 'door_a_boss', type: 'door', x: 1080, y: 300, name: 'Kancelář ředitele', sign: 'ING. VRÁNA', to: 'boss', verb: 'Jít', color: '#5b3a24',
+        // board: honosné dveře vlevo od výtahu, otevřou se v hlavním questu 4, až má hráč vytištěný čínský manuál
+        { id: 'door_a_board', type: 'palacedoor', x: 200, y: 300, name: 'Board', sign: 'BOARD MEMBERS', to: 'board', verb: 'Jít',
+          look: 'Dveře jak do maharádžova paláce. Mramor, zlato, kamenná mřížka a nahoře zlatá kopule. Na kanceláře v přízemí nezbyly peníze ani na kliky.',
+          locked: (g) => (boardOpen(g) ? false : 'Zamčeno. Vyřezávané dveře jak z maharádžova paláce, mramor a zlato. Mosazná cedulka „BOARD MEMBERS – PRIVATE“. Zevnitř duní hudba a cinkají skleničky.') },
+        lift('boss_ante', 470),
+        { type: 'frame', x: 700, y: 215, name: 'Fotka', look: 'Ředitel Vrána podává ruku ministrovi. Ministr se tváří, že netuší, kdo to je.' },
+        { type: 'values', x: 900, y: 255, title: 'NAŠE HODNOTY', words: ['SÍLA', 'DISCIPLÍNA', 'CÍLEVĚDOMOST', 'PROFIT'], name: 'Firemní hodnoty', look: '„Naše hodnoty: Síla. Disciplína. Cílevědomost. Profit.“ Někdo tužkou připsal pod to drobně: „Lidi?“ A někdo jiný to vygumoval.' },
+        { type: 'calendar', x: 1090, y: 250, name: 'Kalendář', look: 'Ředitelův kalendář. Pondělí: golf. Úterý: golf (networking). Středa: porada o golfu.' },
+        { id: 'door_a_boss', type: 'door', x: 1380, y: 300, name: 'Kancelář ředitele', sign: 'ING. VRÁNA', to: 'boss', verb: 'Jít', color: '#5b3a24',
           locked: (g) => (afterHours(g) ? 'Zamčeno. Na klice visí cedulka: „Pan ředitel je na strategickém jednání (golf). Po 16:45 se vedení nezastihne.“'
             : !g.f('onboarded') && g.npcRoom('vendula') === 'boss_ante' ? 'Asistentka si odkašle: „Bez vstupního dotazníku pro pana ředitele neexistujete.“' : false) },
-        { type: 'chair', x: 600, y: 510, color: '#b03a6b', block: false },
-        { id: 'vendula_desk', type: 'desk', x: 600, y: 470, name: 'Stůl asistentky', verb: 'Prohledat', papers: true, lamp: true, mug: '#ff8fb1', screen: 'work',
+        { type: 'chair', x: 900, y: 510, color: '#b03a6b', block: false },
+        { id: 'vendula_desk', type: 'desk', x: 900, y: 470, name: 'Stůl asistentky', verb: 'Prohledat', papers: true, lamp: true, mug: '#ff8fb1', screen: 'work',
           onUse: (g) => {
             if (g.npcRoom('vendula') === 'boss_ante') { g.set('ven_watch'); return g.say('Asistentka mě sleduje přes brýle. Na její stůl se nesahá. Ani pohledem.'); }
             if (!g.f('key_found')) { g.set('key_found'); g.give('locker_key'); g.toast('Získáno: Klíček od skříňky 🔑'); return g.say('V šuplíku: lak na nehty, 14 propisek s logem a klíček s přívěskem „SKŘÍŇKA – V.“.'); }
             g.say('Zásobník na poštu. Všechno je nadepsané „URGENTNÍ“. Proto už nic urgentní není.');
           } },
-        { id: 'vendula_pc', type: 'hotspot', x: 600, y: 471, name: 'Počítač asistentky', verb: 'Použít', pc: 'vendula', stand: { x: 600, y: 530 } },
-        { type: 'shoes', x: 735, y: 384, block: false, name: 'Boty a kabelky', look: 'Tři páry lodiček na jehlovém podpatku, kabelka a psaníčko na řetízku, vyrovnané vedle skříně. Tahle skříň má jednoznačnou majitelku.' },
-        { id: 'vendula_locker', type: 'wardrobe', x: 880, y: 360, name: 'Skříň asistentky', verb: 'Otevřít', label: 'V.',
+        { id: 'vendula_pc', type: 'hotspot', x: 900, y: 471, name: 'Počítač asistentky', verb: 'Použít', pc: 'vendula', stand: { x: 900, y: 530 } },
+        { type: 'shoes', x: 1035, y: 384, block: false, name: 'Boty a kabelky', look: 'Tři páry lodiček na jehlovém podpatku, kabelka a psaníčko na řetízku, vyrovnané vedle skříně. Tahle skříň má jednoznačnou majitelku.' },
+        { id: 'vendula_locker', type: 'wardrobe', x: 1180, y: 360, name: 'Skříň asistentky', verb: 'Otevřít', label: 'V.',
           onUse: (g) => {
             if (g.npcRoom('vendula') === 'boss_ante') { g.set('ven_watch'); return g.say('Ani na to nemysli. Dívá se. Vždycky se dívá.'); }
             if (g.f('locker_robbed')) return g.say('Skříň je zase zamčená. Tvoje svědomí ne.');
@@ -1953,9 +2139,83 @@ const GAME_DATA = {
             g.toast('Získáno: Podprsenka 👙');
             g.say('Na ramínkách visí oblečky, které firemní dress code nezná, plyšový jednorožec a… ano. Cítíš se jako zločinec. Protože jsi.');
           } },
-        { type: 'sofa', x: 330, y: 650, w: 210, color: '#a33a6b', name: 'Pohovka pro čekající', look: 'Sametová pohovka v barvě asistentčiny rtěnky. Na stolku vedle ní leží „Golf Revue“ z roku 2016. Jiné časopisy tu nikdy nebyly.' },
-        { type: 'coffeeauto', x: 1190, y: 388, label: 'CAFÉ VEDENÍ', name: 'Kávovar vedení', look: 'Kávovar jen pro vedení. Asistentka ho obsluhuje s větší péčí než ředitelův kalendář. Na tlačítku „ESPRESSO“ je otisk rtěnky.' },
-        { type: 'plant', x: 1220, y: 660, big: true, name: 'Kytka', look: 'Fíkus asistentky. Jediná zeleň v budově, která je zalévaná podle plánu. Vede si ho Vendula v Outlooku.' },
+        { type: 'sofa', x: 630, y: 650, w: 210, color: '#a33a6b', name: 'Pohovka pro čekající', look: 'Sametová pohovka v barvě asistentčiny rtěnky. Na stolku vedle ní leží „Golf Revue“ z roku 2016. Jiné časopisy tu nikdy nebyly.' },
+        { type: 'coffeeauto', x: 1490, y: 388, label: 'CAFÉ VEDENÍ', name: 'Kávovar vedení', look: 'Kávovar jen pro vedení. Asistentka ho obsluhuje s větší péčí než ředitelův kalendář. Na tlačítku „ESPRESSO“ je otisk rtěnky.' },
+        { type: 'plant', x: 1520, y: 660, big: true, name: 'Kytka', look: 'Fíkus asistentky. Jediná zeleň v budově, která je zalévaná podle plánu. Vede si ho Vendula v Outlooku.' },
+      ],
+    },
+
+    // ===================== 5. PATRO – BOARD =====================
+    // Kancelář boardu (vlevo od výtahu v předsíni ředitele, dveře zpět jsou vpravo; otevře se v hlavním questu 4): vypadá jako pánský klub. Pódium s tyčí,
+    // reflektory, bar s barmanem, kulečník, stolek s „cukrem“ a sněžné dělo (prázdné, hák na vedlejší úkol).
+    // Členové boardu z místnosti nikdy neodcházejí (boardRoam), jen Sýkorová a Holub chodí v pátek na poradu.
+    board: {
+      name: 'Board · 5. patro – vedení',
+      width: 2560,
+      dim: 0.12,
+      ambience: ['club', 'hvac'],
+      // při pařbě sněží „cukr“ přes celou kancelář
+      overlay: (c, t, g) => { if (snowOn(g)) Draw.snow(c, t, 2560, 720); },
+      wall: { color: '#3a2a33', trim: '#1f161b', wainscot: '#2a1a14' },
+      floor: { type: 'carpet', color: '#4a1f2b', color2: '#431c27' },
+      objects: [
+        { id: 'door_board_ante', type: 'door', x: 2400, y: 300, name: 'Předsíň', sign: 'PŘEDSÍŇ', to: 'boss_ante', verb: 'Jít', color: '#5b3a24' },
+        { type: 'stagelights', x: 2040, y: 70, name: 'Reflektory', look: 'Reflektory svítí na pódium. Účet za elektřinu jde z rozpočtu „Wellbeing zaměstnanců“.' },
+        { type: 'neon', x: 1740, y: 215, text: 'BOARD', color: '#ff4fd8', flicker: true, name: 'Neon', look: 'Neon „BOARD“. Svítí i v noci. Board ne.' },
+        { type: 'bottleshelf', x: 1500, y: 262, name: 'Police s lahvemi', empty: hangover,
+          look: (g) => (hangover(g) ? 'Police je skoro prázdná. Zbylo pár převrácených lahví a ta minerálka z roku 2019. Ani ve sněhu ji nikdo neotevřel.' : 'Whisky, koňak, šampaňské a jedna lahev minerálky. Ta je tu od roku 2019. Nikdo ji neotevřel.') },
+        { type: 'window', x: 1080, y: 235, blinds: true },
+        { type: 'poster', x: 820, y: 225, lines: ['EU DIVERSITY', 'COMPLIANCE', '✔ 2026'], color: '#1f3a5f', accent: '#f2c14e', name: 'Certifikát',
+          look: 'Certifikát „EU Diversity Compliance 2026 ✔“. Všechny podmínky splnila jedna osoba. Board tomu říká efektivita.' },
+        { type: 'window', x: 560, y: 235, blinds: true },
+        { type: 'frame', x: 260, y: 220, name: 'Fotka', look: 'Společná fotka boardu z výroční zprávy. Vlasta stojí uprostřed. Na každé fotce stojí uprostřed.' },
+        { type: 'stagepole', x: 2040, y: 470, name: 'Pódium s tyčí', look: 'Pódium s taneční tyčí. Oficiálně „prostor pro kreativní prezentace“. Na tyči visí štítek „Inventární číslo 0001 – majetek vedení“.' },
+        { type: 'barcounter', x: 1500, y: 450, name: 'Bar', empty: hangover,
+          look: (g) => (hangover(g) ? 'Bar je vypitý do dna. Na pultu leží prázdné lahve a kartička „Happy hour: 8:00–20:00“ je přeškrtnutá. Někdo připsal „24/7“.' : 'Bar. Na pultu kartička „Happy hour: 8:00–20:00“. Pro board.') },
+        { type: 'coketable', x: 1940, y: 650, name: 'Skleněný stolek', look: 'Skleněný stolek s bílými čarami a srolovanou bankovkou. „Cukr k inovacím“, jak říká board. Kafe tu přitom nikdo nepije.' },
+        { type: 'snowcannon', x: 1340, y: 670, name: 'Sněžné dělo', on: snowOn,
+          look: (g) => {
+            if (snowOn(g)) return 'Dělo chrlí „cukr“ po celé kanceláři. Board je ve sněhu blahem bez sebe.';
+            if (g.f('snow_day')) return 'Sněžné dělo. Zase prázdné. Kancelář ne.';
+            g.set('cannon_seen');
+            return 'Sněžné dělo s cedulkou „TEAMBUILDING – ZIMNÍ EDICE“. Připojený pytel s bílým práškem (asi cukr) už došel. Je prázdný. Až na bílý prach na dně.';
+          },
+          onItem: (g, item) => {
+            if (!BAGS.includes(item)) return false;
+            if (g.f('snow_day')) { g.say('Jedna vánice stačila. Board se z ní bude vzpamatovávat do konce kvartálu.'); return 'keep'; }
+            g.set('snow_day', g.day);
+            g.say(item === 'pytel_sypani' ? '*nasypeš Rambovo sypání do zásobníku* Dělo zahučí, zakašle… a celou kancelář zasype bílá vánice.'
+              : '*vysypeš pytel „cukru“ do zásobníku* Dělo zahučí a celou kancelář zasype bílá vánice.');
+            g.toast('V boardu sněží ❄');
+            return true;
+          } },
+        // ráno po pařbě: všude „cukr“, svršky a pomůcky
+        { type: 'partymess', x: 760, y: 700, w: 640, h: 110, seed: 3, n: 20, hidden: (g) => !hangover(g) },
+        { type: 'partymess', x: 1560, y: 710, w: 560, h: 120, seed: 11, n: 18, hidden: (g) => !hangover(g) },
+        { type: 'partymess', x: 2180, y: 600, w: 300, h: 70, seed: 29, n: 9, hidden: (g) => !hangover(g) },
+        { type: 'partymess', x: 1080, y: 560, w: 600, h: 40, seed: 41, n: 9, hidden: (g) => !hangover(g) },
+        { type: 'pooltable', x: 1060, y: 650, name: 'Kulečník', look: 'Kulečník. Koule jsou pojmenované podle oddělení. Front office je ta bílá: do té se strká nejvíc.' },
+        // stoly boardu (zadní řada) a stůl Vlasty (vlevo vzadu v rohu)
+        { type: 'chair', x: 1210, y: 520, color: '#1d1d1d', block: false },
+        { type: 'desk', x: 1210, y: 480, color: '#3b2418', screen: 'report', mug: '#d4af37', name: 'Stůl CFO', look: 'Stůl CFO. Excel s jedinou buňkou: „EBITDA ↑“. Vedle klávesnice bílý prášek. Cukr, samozřejmě.' },
+        { type: 'chair', x: 950, y: 520, color: '#1d1d1d', block: false },
+        { type: 'desk', x: 950, y: 480, color: '#3b2418', screen: 'design', lamp: true, name: 'Stůl CMO', look: 'Stůl CMO. Na monitoru prezentace „Brand 2030“. Slajd 1 z 1: logo.' },
+        { type: 'chair', x: 690, y: 520, color: '#1d1d1d', block: false },
+        { type: 'desk', x: 690, y: 480, color: '#3b2418', screen: 'code', monitors: 2, name: 'Stůl CTO', look: 'Stůl CTO. Dva monitory, na obou spořič obrazovky s logem blockchainu. Nikdo neví, kdy ho naposledy vypnul.' },
+        { type: 'chair', x: 430, y: 520, color: '#1d1d1d', block: false },
+        { type: 'desk', x: 430, y: 480, color: '#3b2418', screen: 'solitaire', papers: true, name: 'Stůl CSO', look: 'Stůl CSO. Pasiáns a smlouva s Kalous & syn. Na smlouvě jeho podpis. Na pasiánsu taky.' },
+        { type: 'sidechair', x: 140, y: 616, color: '#e84393', block: false },
+        // stůl Vlasty: po překladu manuálu si z něj hráč vezme dojicí zařízení (vakuovou pumpu)
+        { type: 'desk', x: 260, y: 600, color: '#4a2e3a', monOffset: 45, lamp: true, name: 'Stůl Vlasty', verb: 'Prozkoumat',
+          onUse: (g) => {
+            if (g.f('manual_translated') && !g.f('pump_taken')) {
+              g.set('pump_taken'); g.give('dojicka'); g.toast('Získáno: Dojicí zařízení');
+              return g.say('Mezi dildy a bičíkem leží vakuová pumpa s hadičkou a přísavkou. Dojicí zařízení. Nebudu domýšlet, co Vlasta dojí normálně.');
+            }
+            g.say('Stůl Vlasty. Dilda, anální kolíky, bičík a stolní kalendář s fotkami trans modelek. Nejbarevnější stůl v celé firmě. A jediný, u kterého se někdo usmívá.');
+          } },
+        { type: 'kinkyset', x: 260, y: 601, flip: true },
+        { type: 'plant', x: 50, y: 680, big: true, name: 'Palma', look: 'Palma v zlatém květináči. Zalévá se šampaňským. Prý jí to nevadí.' },
       ],
     },
 
@@ -2587,6 +2847,47 @@ const GAME_DATA = {
       schedule: workday({ day: [{ at: 8, room: 'ucetni', x: 1100, y: 576, sit: 'back' }] }),
     },
     // ---------- vedlejší quest „Obchodník s deštěm“ ----------
+    // ---------- BOARD (5. patro, z místnosti nevychází) ----------
+    cmo: {
+      smoker: false, stinkRefuse: '*odtáhne se* Ten pach nesedí s naším brandem. Odejděte.',
+      name: 'Mgr. Pávová', role: 'CMO – marketingová ředitelka', dialog: 'boardie',
+      look: { skin: '#f2d0b8', hair: '#a0402a', hairStyle: 'ponytail', shirt: '#ffffff', jacket: '#c0392b', skirt: '#2c3e50', legs: '#f2d0b8', shoes: '#111', lips: '#c0392b' },
+      schedule: boardMode(boardRoam([{ x: 950, y: 516, sit: 'back' }, BOARD_BAR(1580), { x: 950, y: 516, sit: 'back' }, BOARD_POOL(1240, -1), { x: 950, y: 516, sit: 'back' }, BOARD_COKE(2020, '*šňup* Kreativita.')], 1), { x: 2280, y: 640, face: 1 }, 1),
+      speed: raveSpeed, pose: ravePose,
+      lookNow: hangLook({ skin: '#f2d0b8', hair: '#a0402a', hairStyle: 'ponytail', lips: '#c0392b' }, { undies: '#c0392b', bra: '#c0392b' }),
+    },
+    cto: {
+      smoker: false, stinkRefuse: 'Teď ne. A vyvětrejte se, ten kouř mi zanáší chlazení serveru.',
+      name: 'Ing. Bitner', role: 'CTO – technický ředitel', dialog: 'boardie',
+      look: { skin: '#e8c1a0', hair: '#3b2a1f', hairStyle: 'receding', glasses: true, shirt: '#2d2d2d', jacket: '#1d1d1d', pants: '#1d1d1d', shoes: '#111' },
+      schedule: boardMode(boardRoam([{ x: 690, y: 516, sit: 'back' }, { x: 690, y: 516, sit: 'back' }, BOARD_COKE(1900, '*šňup* Upgrade.'), { x: 690, y: 516, sit: 'back' }, BOARD_BAR(1420), BOARD_POOL(880, 1)], 3), { x: 880, y: 585, face: 1 }, 3),
+      speed: raveSpeed, pose: ravePose,
+      lookNow: hangLook({ skin: '#e8c1a0', hair: '#3b2a1f', hairStyle: 'receding', glasses: true }, { undies: '#ecf0f1', shoes: '#1d1d1d' }),
+    },
+    vlasta: {
+      smoker: false, stinkRefuse: '*zamává si před nosem* Zlato, já mám rádo kouřovou, ale jen v očích. Jdi se vyvětrat a přijď.',
+      name: 'Vlasta', role: 'Ředitelka pro diverzitu a inkluzi (board)', dialog: 'vlasta',
+      look: { skin: '#7a4a32', hair: '#111111', hairStyle: 'long', lips: '#e84393', shirt: '#f8c3d4', jacket: '#6c3483', skirt: '#2c3e50', legs: '#7a4a32', shoes: '#111' },
+      schedule: boardRoam([{ x: 140, y: 620, sit: 'side', face: 1 }, { x: 140, y: 620, sit: 'side', face: 1 }, { x: 140, y: 620, sit: 'side', face: 1 }, BOARD_BAR(1500)], 2),
+      onItem: (g, item) => {
+        if (item !== 'manual_cn') return false;
+        g.dialog('vlasta', 'vlasta', g.f('manual_translated') ? 'manual_again' : g.f('snow_day') ? 'manual' : g.f('vlasta_deal') ? 'manual_wait' : 'manual_deal');
+        return 'keep';
+      },
+    },
+    barman: {
+      smoker: false,
+      name: 'Barman Ivo', role: 'Barman boardu', dialog: 'barman',
+      look: { skin: '#e0b090', hair: '#1d1d1d', hairStyle: 'short', mustache: '#1d1d1d', shirt: '#ffffff', jacket: '#1d1d1d', tie: '#111111', pants: '#1d1d1d', shoes: '#111' },
+      schedule: (g) => (hangover(g) ? [{ at: 0, room: 'board', x: 1560, y: 548, face: -1, sit: 'lie' }] : [{ at: 0, room: 'board', x: 1500, y: 396, face: -1 }]),
+    },
+    // ---------- SKLAD ----------
+    rambo: {
+      smoker: false, stinkRefuse: '*nafoukne hrudník* Brácho, kouř je pro slabochy. Vyvětrej se a dej si proteinovou tyčinku.',
+      name: 'Rambo', role: 'Skladník', dialog: 'rambo',
+      look: { skin: '#d9a07a', hair: '#2b1d14', hairStyle: 'long', headband: '#c0392b', shirt: '#4a5a3a', tank: true, pants: '#556b2f', shoes: '#2c2c2c' },
+      schedule: workday({ leave: 16, day: [{ at: 7, room: 'sklad', x: 1580, y: 545, face: -1 }] }),
+    },
     richard: {
       smoker: false, stinkRefuse: '*odsune se i se židlí* Kámo, s tímhle smradem bys neprodal ani vodu na poušti. Běž se vyvětrat.',
       name: 'Richard Rejčo', role: 'Obchodník front office', dialog: 'richard',
@@ -2643,18 +2944,22 @@ const GAME_DATA = {
       look: { skin: '#f5d6c6', hair: '#81ecec', hairStyle: 'long', glasses: '#2d3436', shirt: '#2d3436', pants: '#6c5ce7', shoes: '#2d3436' },
       schedule: workday({ leave: 16.5, day: [{ at: 9, room: 'marketing', x: 600, y: 516, sit: 'back' }] }),
     },
-    // vyšší management – v budově jen v pátek na „poradě“ (vedoucí IT Šváb je `ajtak`, sedí ve sklepě)
+    // board (vyšší management): sedí v kanceláři boardu a nevychází z ní; Sýkorová a Holub jen v pátek na poradu vyššího managementu
     sykorova: {
       smoker: false,
-      name: 'Ing. Sýkorová', role: 'Finanční ředitelka', dialog: 'manager',
+      name: 'Ing. Sýkorová', role: 'CFO – finanční ředitelka', dialog: 'boardie',
       look: { skin: '#f3cfb6', hair: '#c9a36b', hairStyle: 'bun', shirt: '#ffffff', jacket: '#2c3e50', skirt: '#2c3e50', legs: '#2b2b33', shoes: '#111' },
-      schedule: (g) => (partyToday(g) ? [{ at: 8.9, room: 'meeting', x: 940, y: 480 }, { at: 10.5, room: 'home' }] : []),
+      schedule: boardMode(boardWithParty(boardRoam([{ x: 1210, y: 516, sit: 'back' }, { x: 1210, y: 516, sit: 'back' }, BOARD_BAR(1540), { x: 1210, y: 516, sit: 'back' }, BOARD_COKE(1960, '*šňup* Cash flow.'), BOARD_POOL(1220, -1)]), { x: 940, y: 480 }), { x: 1660, y: 702, face: 1 }, 5),
+      speed: raveSpeed, pose: ravePose,
+      lookNow: hangLook({ skin: '#f3cfb6', hair: '#c9a36b', hairStyle: 'bun' }, { undies: '#111111', bra: '#111111' }),
     },
     holub: {
       smoker: true,
-      name: 'Mgr. Holub', role: 'Obchodní ředitel', dialog: 'manager',
+      name: 'Mgr. Holub', role: 'CSO – obchodní ředitel', dialog: 'boardie',
       look: { skin: '#e0b090', hair: '#555', hairStyle: 'bald', shirt: '#ffffff', jacket: '#5b3a24', pants: '#3b2a1f', tie: '#c0392b', belly: true, shoes: '#111' },
-      schedule: (g) => (partyToday(g) ? [{ at: 8.9, room: 'meeting', x: 380, y: 520 }, { at: 10.5, room: 'home' }] : []),
+      schedule: boardMode(boardWithParty(boardRoam([{ x: 430, y: 516, sit: 'back' }, BOARD_POOL(900, 1), { x: 430, y: 516, sit: 'back' }, BOARD_BAR(1460), { x: 430, y: 516, sit: 'back' }, BOARD_COKE(1860, '*šňup* Pipeline.')], 4), { x: 380, y: 520 }), { x: 640, y: 692, face: -1 }, 7),
+      speed: raveSpeed, pose: ravePose,
+      lookNow: hangLook({ skin: '#e0b090', hair: '#555', hairStyle: 'bald', belly: true }, { undies: '#e74c3c', tie: '#c0392b' }),
     },
   },
 
@@ -2752,6 +3057,26 @@ const GAME_DATA = {
         { name: 'mrtvy_tah_160.mp4', icon: '🎬', info: 'video', body: 'Video, jak Franta zvedá 160 kg. Druhý pokus. První byl smazán „z technických důvodů“.' },
         { name: 'po_treninku_v_kancelari.jpg', icon: '🖼️', info: 'fotka', body: 'Franta se sportovní taškou u svého stolu. V kalendáři v pozadí: „10:00 schůzka s klientem“.' },
       ],
+    },
+    // Terminál ve skladu: heslo „bedna“ prozradí skladník Rambo. Na ploše je čínský manuál ke kravám (hlavní quest 4).
+    sklad: {
+      user: 'SKLAD – terminál', password: 'bedna', motto: 'co je na skladě, to je na skladě', canLogin: (g) => !!g.f('rambo_pw'),
+      icons: [
+        { icon: '📕', label: 'Manual_KRAVA_BD3000.pdf', pdf: (g) => ({
+          title: 'Manual_KRAVA_BD3000.pdf', pages: MANUAL_PAGES, print: MANUAL_PRINT,
+          // poznámka jen po prvním přečtení (vyhodnotí se až při zavření čtečky)
+          note: g.f('manual_read') ? null : (g2) => ({ title: 'Manual_KRAVA_BD3000.pdf',
+            text: 'Dvanáct stran čínštiny. Rozumím jen obrázku krávy. A ten je na obálce vzhůru nohama.\n\n' + (g2.f('manual_sent') ? 'Přeložit si to nedokážu. Ale aspoň už se to tiskne.' : 'Přeložit si to nedokážu. Ale vytisknout to jde.') }),
+          onOpen: (g2) => { if (!g2.f('manual_read')) { g2.set('manual_read'); g2.toast('Manuál je čínsky. Na terminálu ho jde poslat na tisk.'); } },
+        }) },
+        { icon: '🖨️', label: 'Vytisknout manuál', if: (g) => !!g.f('manual_read') && !g.f('manual_sent'), alert: MANUAL_PRINT },
+      ],
+      inbox: [
+        { from: 'Blostl Dynamics – podpora', subj: 'RE: Kráva odhání ostatní krávy', time: 'včera', body: 'Vážený zákazníku,\n\nváš požadavek jsme vyhodnotili. Kráva je v pořádku. Pokud není, přečtěte si manuál.\n\nPodpora Blostl Dynamics (automatická odpověď, lidskou podporu jsme zrobotizovali)' },
+        { from: 'Emil Bedna', subj: 'Kdo zase kouřil u terminálu', time: 'pondělí', body: 'Já. Nemáte zač.\n\nE. B.' },
+      ],
+      files: [{ name: 'Inventura.xls', info: 'tabulka', body: 'Licence PREMIUM (CD v krabičce s hologramem) .... 1 012 ks\nLicence STANDARD ............................... 40 ks\nRotopedy „Firma v pohybu“ ..................... 380 ks\nStolní lampy pro neexistující pobočku ......... 300 ks' }],
+      trash: [{ name: 'Krava_zivotopis.doc', info: 'smazáno', body: 'KRÁVA-2, Blostl Dynamics. Silné stránky: nosnost, vytrvalost. Slabé stránky: aktualizace.' }],
     },
     // Navrátilův počítač v dílně: heslo „lakatos67“ prozradí sám Navrátil. Plocha je strašně zavirovaná.
     navratil: {
@@ -3381,6 +3706,104 @@ const GAME_DATA = {
       },
     },
 
+    // ---------- BOARD ----------
+    // členové boardu nemají čas (Sýkorová a Holub na páteční poradě mají starou hlášku)
+    boardie: {
+      start: (g) => (hangover(g) ? 'hangover' : snowOn(g) ? 'rave' : g.room === 'meeting' ? 'party' : 'root'),
+      nodes: {
+        // pařba (sněžné dělo) a ráno po ní
+        rave: { text: () => ['*šňup* Teď ne! Sněží!', 'KPI?! Žádný KPI! *plazí se pryč*', '*olizuje koberec* Tohle je ten nejlepší kvartál!', '*běží kolem tebe* Disrupce!!!'][Math.floor(Math.random() * 4)] },
+        hangover: { text: () => ['*chrápe v prádle na koberci* …KPI… zzz…', '*zamumlá ze spaní* Ještě jeden slajd… zzz', '*převalí se* Kdo mi vzal kalhoty… zzz', '*chrápe* …EBITDA… *chrápe*'][Math.floor(Math.random() * 4)] },
+        root: {
+          text: () => {
+            const L = ['Teď ne. Sestavujeme KPIs.', 'Nemáme čas, sestavujeme KPIs. KPI na sestavování KPIs.', 'Teď ne. Jestli jdete kvůli diverzitě, ta sedí támhle. My sestavujeme KPIs.', '*nezvedne oči* KPIs. Sestavujeme. Vy ne.'];
+            return L[Math.floor(Math.random() * L.length)];
+          },
+        },
+        party: {
+          text: 'Vy jste kdo? Vyšší management? Ne? Tak tohle jste neviděl.',
+          choices: [{ text: 'Nic jsem neviděl.', reply: 'Výborně. Máte budoucnost.' }],
+        },
+      },
+    },
+    barman: {
+      start: (g) => (hangover(g) ? 'hangover' : 'root'),
+      nodes: {
+        hangover: { text: '*leží u baru s utěrkou přes obličej* …vypitý… zavřeno… zzz' },
+        root: {
+          text: (g) => (snowOn(g) ? '*leští skleničku a uhýbá vločkám* Happy hour se protáhla. Do konce kvartálu.' : '*leští skleničku* Bar je jen pro board. Ty nejsi board. Ale dívat se můžeš.'),
+          choices: [
+            { text: 'Čím by se dala Vlasta pobavit?', if: (g) => !!g.f('vlasta_deal') && !g.f('snow_day'), do: (g) => g.set('cannon_tip'),
+              reply: '*ztiší hlas* Vlasta? To má rádo sněžný dělo. Vlasta je „to“, jo, nesplet se. Jenže dělo je prázdný. Náplň by moh sehnat Kouřil z kuřárny. Ten sežene všechno. Kromě práce.' },
+            { text: 'Co si tu dávají?', once: true, reply: 'Whisky, šampaňský a… cukr. Hodně cukru. Kafe nepije nikdo.' },
+            { text: 'Co tu dělá ta taneční tyč?', once: true, reply: 'Teambuilding. Minulý kvartál na ní CFO předváděla, jak roste EBITDA. Rostla. Pak spadla. EBITDA taky.' },
+          ],
+        },
+      },
+    },
+    vlasta: {
+      start: 'root',
+      nodes: {
+        root: {
+          text: (g) => (hangover(g) ? '*sedí u stolu a usmívá se od ucha k uchu* Ahoj, zlato. To byla pařba! Board je mimo provoz. Poprvé v historii nikdo nesestavuje KPI.'
+            : snowOn(g) ? '*tleská a chytá vločky „cukru“* Tohle je vzrůšo! Konečně tu něco žije!'
+            : (g.f('vlasta_talks') || 0) > 1 ? '*zvedne oči od kalendáře* Ty zase? Výborně. Konečně někdo, kdo nesestavuje KPI.'
+            : '*houpe se na židli a nudí se* Ahoj. Ty nejsi z boardu, viď? To je vidět. Máš v očích ještě naději.'),
+          do: (g) => g.add('vlasta_talks', 1),
+          choices: [
+            { text: 'Co tady vlastně děláte?', once: true, reply: 'Na vizitce mám „ředitelka pro diverzitu a inkluzi“. V praxi jsem splněná evropská směrnice. Asiatka, černá, trans a lesba. Čtyři kvóty v jedné osobě. Board je na mě hrdej. Ušetřili tři platy. A říkej mi „to“. Vlasta je to. Pátá kvóta zadarmo.' },
+            { text: 'A k čemu jste v boardu?', once: true, reply: 'Abych bylo na fotce. Ve výroční zprávě stojím vždycky uprostřed. Hlasovat nesmím, abych prý „nezkreslilo výsledky“. Ale v prezentaci pro Brusel jsem na každém slajdu.' },
+            { text: 'Odkud pocházíte?', once: true, reply: 'Z Ostravy. Ale máma je z Kantonu, takže v boardu všem říkám, že z Číny. V prezentacích to zní líp. „Mezinárodní tým“, to jsem já. Celej.' },
+            { text: 'Jaké směrnice máte na starosti?', once: true, reply: 'Směrnice o inkluzivním oslovování: „Vážené kolegyně, vážení kolegové a vážení ostatní.“ Povinné školení „Diverzita za 15 minut“, které trvá čtyři hodiny. A kvóty na obrázky v PowerPointu: na každém slajdu jedna žena, jeden člověk jiné barvy a jedna kytka. Kytka je kvůli udržitelnosti.' },
+            { text: 'Co to máte na stole?', once: true, reply: 'Kancelářské potřeby. Diverzita začíná u stolu. Bičík si jednou půjčila CFO „na motivaci týmu“, vrátila ho za týden a nikdo se neptal. A kalendář? Trans modelky z celýho světa. Taky diverzita. Prosinec je nejlepší.' },
+            { text: 'Nudíte se?', once: true, reply: 'Strašně. Ostatní sestavují KPI. Já mám jedno KPI: být vidět. Splněno, když tu stojíš. Babička v Kantonu říkala: kdo nic nedělá, ať to aspoň dělá v hezkým saku.' },
+          ],
+        },
+        // hlavní quest 4: překlad čínského manuálu ke kravám – něco za něco (vzrůšo = sněžné dělo)
+        manual_deal: {
+          text: ['*prolistuje manuál* Čínsky. Shenzhen. To přečtu, zlato, máma je z Kantonu.',
+            'Ale nic není zadarmo. Něco za něco. *ukáže po kanceláři* Vidíš to? KPI, KPI, KPI. Je tu hrozná nuda. Zařiď mi nějaký vzrůšo a já ti to přeložím.'],
+          do: (g) => { if (!g.f('vlasta_deal')) { g.set('vlasta_deal'); g.toast('Nový úkol: zařídit v boardu nějaké vzrůšo'); } },
+        },
+        manual_wait: { text: '*odstrčí manuál* Něco za něco, zlato. Pořád se tu nuda dá krájet. Nejdřív vzrůšo, pak čínština.' },
+        manual_again: { text: '*mrkne do manuálu* Pořád stejný, zlato: když se kráva zasekne nebo zešílí, je nutné ji podojit. Pumpu máš na mém stole.' },
+        manual: {
+          text: [
+            (g) => (hangover(g) ? '*pořád se usmívá* Po včerejšku ti přeložím cokoli, zlato. I daňový přiznání.' : '*celé zářící* Tohle je vzrůšo! Board se plazí po koberci! Slíbilo jsem to, tak dobře.'),
+            '*vezme manuál a nasadí si brýle* Blostl Dynamics, made in Shenzhen. Máma by se smála. Tohle psal stroj, kterej se čínsky učil z jídelního lístku.',
+            '*listuje* Dvanáct stran. Bezpečnost: na krávě nejezdit, nekrmit pravou trávou, nekouřit u ní… Záruka propadla… A tady, v tabulce poruch: „Pokud se kráva zasekne nebo zešílí, je nutné ji podojit.“',
+            'Podojit. Robotickou krávu. *vrátí ti manuál* No, Shenzhen. Hodně štěstí, dojiči.',
+            '*ukáže na svůj stůl* Na stole mám dojicí zařízení. Vakuová pumpa. Vezmi si ji. *mrkne* Mám jich víc.',
+          ],
+          do: (g) => { if (g.f('q_stock') === 2 && !g.f('manual_translated')) { g.set('manual_translated'); g.set('q_stock', 3); g.toast('Nový úkol: vzít si ze stolu Vlasty dojicí zařízení a podojit krávu 🐄'); } },
+        },
+      },
+    },
+    // ---------- SKLAD ----------
+    rambo: {
+      start: 'root',
+      nodes: {
+        root: {
+          text: '*zvedne krabici jednou rukou a odloží ji* Čau. Neruš, mám sérii.',
+          choices: [
+            { text: 'Nevíš, co je s tou porouchanou krávou?', if: (g) => g.f('q_stock') >= 2 && !g.f('rambo_pw'), do: (g) => g.set('rambo_pw'),
+              reply: 'Nevím, brácho. Já jen nosím, co krávy nedonesou. Ale na terminálu tady ve skladu je manuál ke kravám. Heslo je „bedna“. Jako šéf. *zasměje se*' },
+            { text: 'Jaký že je heslo na terminál?', if: (g) => !!g.f('rambo_pw'), reply: 'Bedna. Jako šéf. Jako krabice. Jako já, když se mě někdo na něco ptá.' },
+            { text: 'Kouřil říkal, že bys mohl mít nějaký… sypání do sněžného děla.', if: (g) => !!g.f('kouril_rambo') && !g.f('rambo_bag') && !g.f('snow_day'),
+              do: (g) => { g.set('rambo_bag'); g.give('pytel_sypani'); g.toast('Získáno: Pytel sypání'); },
+              reply: '*rozhlédne se po skladu a ztiší hlas* Máš kliku, brácho. Jedu na tajňačku dropshitting. Kupuju shit z Číny za pár šupů a prodávám ho s desetinásobnou marží. *vytáhne zpod regálu pytel* Sypání. Steroidy, kreatin, prášek do pečiva a něco, co v popisu zboží nebylo. Pro tebe zadarmo. Jako reklama.' },
+            { text: 'Proč ti říkají Rambo?', once: true, reply: 'Robotizace vzala práci všem kromě mě. Přežil jsem. Jako Rambo. A čelenku nosím, aby mi pot nepadal do očí, když nosím, co krávy neunesou.' },
+            { text: 'Kolik toho uneseš?', once: true, reply: 'Kráva unese dvacet kilo. Já unesu krávu. Zkoušeli jsme to. Šéf to podruhé nepovolil.' },
+          ],
+        },
+        // po podojení porouchané krávy (minihra)
+        milked: {
+          text: ['*odloží krabici a zírá na krávu* Brácho… tys ji podojil? Naftou?',
+            'Krávy zase jezdí. Díky, fakt. *poplácá tě po zádech, až ti zalehne v uších* Těch tisíc licencí vyskladníme. Do zítřka jsou u zákazníka.'],
+        },
+      },
+    },
+
     // ---------- SKLAD (hlavní quest 4) ----------
     emil: {
       start: (g) => (g.f('q_stock') === 1 && !g.f('emil_met') ? (g.f('emil_who') ? 'problem' : 'intro') : 'root'),
@@ -3428,7 +3851,8 @@ const GAME_DATA = {
           hostile: (g) => (g.f('emil_who') === 'board' ? '*schová cigáro za záda* Všechno funguje. Podle procesu. Ještě něco, pane z boardu?' : '*vyfoukne ti kouř do obličeje* No? Obchodníku.'),
           friendly: '*nabídne ti cigáro* Á, kolega. Teda normální člověk. Co je?',
           text: (g) => (g.npcRoom('emil') !== 'sklad' ? '*vyfoukne kouř* Teď ne. Jdu do skladu. Nebo ze skladu. Podle toho, kolik je hodin.'
-            : g.f('q_stock') === 2 ? '*vyfoukne kouř* No? Kráva pořád řádí. Expedice stojí.' : '*vyfoukne kouř* No? Tady je sklad. Co potřebuješ?'),
+            : g.f('q_stock') === 2 || g.f('q_stock') === 3 ? '*vyfoukne kouř* No? Kráva pořád řádí. Expedice stojí.'
+            : g.f('q_stock') >= 4 ? '*vyfoukne kouř* Krávy jezdí, licence se balí. Tisíc kusů. Kdo by to do tebe řekl.' : '*vyfoukne kouř* No? Tady je sklad. Co potřebuješ?'),
           choices: [
             EMIL_CD,
             { text: 'Co se tý krávě vlastně stalo?', if: (g) => g.f('q_stock') === 2, once: true, reply: 'Kdo ví. Ráno přišla aktualizace z Blostl Dynamics. Od tý doby si myslí, že je býk.' },
@@ -3789,6 +4213,22 @@ const GAME_DATA = {
           do: (g) => { g.set('lighter_given'); g.give('lighter'); g.toast('Získáno: Zapalovač'); },
           next: 'root',
         },
+        cannon: {
+          text: '*potáhne a přimhouří oči* Do sněžnýho děla v boardu? Takže „cukr“. *rozhlédne se* Tisícovka a pytel máte. Zítra. Kontinuita dodávek.',
+          choices: [
+            { text: 'Objednat pytel (1 000 Kč)', if: (g) => !g.f('kouril_order') && canPay(g, 1000), do: (g) => { pay(g, 1000); g.set('kouril_order', g.day); },
+              reply: '*schová bankovky do saka* Zítra se stavte. A nikomu ani slovo. Já tu jen stojím.' },
+            { text: 'Objednat pytel (1 000 Kč)', if: (g) => !g.f('kouril_order') && !canPay(g, 1000), reply: '*mrkne ti do peněženky* Na tisícovku nemáte. Kontinuita dodávek vyžaduje kontinuitu plateb.' },
+            { text: 'Nemáte něco levnějšího?', once: true, do: (g) => g.set('kouril_rambo'),
+              reply: '*rozkašle se smíchy* Levnějšího? Tohle je trh, ne odbory. *otře si slzu* Leda Rambo ze skladu by moh mít nějakej shit.' },
+            { text: 'Rozmyslím si to.', reply: 'Rozmýšlejte. Já tu budu. Jako vždycky.' },
+          ],
+        },
+        cannon_pick: {
+          text: (g) => (g.day > g.f('kouril_order') ? '*sáhne pod lavičku a podá ti pytel* Jeden pytel „cukru“. Jak bylo domluveno. Neviděli jsme se.'
+            : '*potáhne* Říkal jsem zítra. Zítra je zítra. Dneska je pořád dneska.'),
+          do: (g) => { if (g.day > g.f('kouril_order')) { g.set('kouril_done'); g.give('pytel_cukr'); g.toast('Získáno: Pytel „cukru“'); } },
+        },
         root: {
           hostile: '*otočí se k tobě zády a kouří dál směrem k budově*',
           do: kouVisit,
@@ -3816,6 +4256,10 @@ const GAME_DATA = {
             { text: 'Je mi nějak zle od těch cigaret.', key: false, if: (g) => overSmoked(g),
               reply: 'Prvních dvacet let je to nejhorší. Pak si tělo zvykne, že nemá na výběr. Sedněte si na lavičku a dýchejte. Pomalu. Ne tohle. Vzduch.' },
             { text: 'Nemáte ještě jeden zapalovač?', if: (g) => !g.has('lighter') && g.f('lighter_given'), reply: '*pokrčí rameny* Dal jsem vám celý zapalovač. Kontinuita má své meze.' },
+            // hlavní quest 4: náplň do sněžného děla v boardu
+            { text: 'Nesehnal byste náplň do sněžného děla v boardu?', next: 'cannon',
+              if: (g) => !!g.f('vlasta_deal') && !!(g.f('cannon_seen') || g.f('cannon_tip')) && !g.f('kouril_order') && !g.f('snow_day') && !BAGS.some((b) => g.has(b)) },
+            { text: 'Máte ten pytel?', if: (g) => !!g.f('kouril_order') && !g.f('kouril_done'), next: 'cannon_pick' },
             { text: 'Zapálíme si spolu? (10 min)', if: (g) => g.f('kouril_smoke_day') !== g.day, do: (g) => { g.set('kouril_smoke_day', g.day); smoke(g); },
               reply: '*podá ti cigaretu a chvíli mlčíte* …Vidíte? Deset minut a nic jste nepokazil. To je víc, než o sobě umí říct většina oddělení.' },
           ],
@@ -4838,7 +5282,20 @@ const GAME_DATA = {
       else if (g.f('deal_dusan') === 'pending') out.push('Dorazit na front office (2. patro).');
       else out.push(g.f('deal_call_day') === g.day ? 'Ing. Kalous dá vědět do zítra. Dneska už můžeš jít domů.' : 'Ing. Kalous dá vědět do zítra.');
     } else if (g.f('q_stock') === 1) out.push('Zajdi do skladu na logistiku a zjisti, jestli můžou expedovat 1 000 licencí PREMIUM.');
-    else if (g.f('q_stock') === 2) out.push('Podívej se na porouchanou robotickou krávu ve skladu. (Pokračování se připravuje.)');
+    else if (g.f('q_stock') === 2) {
+      if (!g.f('cow_seen') && !g.f('rambo_pw')) out.push('Podívej se na porouchanou robotickou krávu ve skladu.');
+      else if (!g.f('rambo_pw')) out.push('Zjisti ve skladu, co s porouchanou krávou.');
+      else if (!g.f('manual_read')) out.push('Najdi na terminálu ve skladu manuál ke kravám. Heslo: bedna.');
+      else if (!g.f('manual_sent')) out.push('Manuál je čínsky. Pošli si ho z terminálu na tisk.');
+      else if (!g.f('manual_taken')) out.push('Vyzvedni vytištěný manuál z tiskárny na front office.');
+      else if (!g.f('vlasta_deal')) out.push('Sežeň někoho, kdo umí čínsky, a nech si manuál přeložit.');
+      else if (g.f('snow_day')) out.push('Board je ve sněhu. Teď ti Vlasta manuál přeloží.');
+      else if (BAGS.some((b) => g.has(b))) out.push('Naplň sněžné dělo v boardu.');
+      else if (g.f('kouril_order') && !g.f('kouril_done')) out.push(g.day > g.f('kouril_order') ? 'Vyzvedni si u Kouřila pytel „cukru“.' : 'Kouřil shání pytel „cukru“. Stav se u něj zítra.');
+      else if (g.f('kouril_rambo')) out.push('Kouřil chce za pytel tisícovku. Levnější „shit“ by mohl mít Rambo ze skladu.');
+      else if (g.f('cannon_tip')) out.push('Sežeň náplň do sněžného děla. Barman radil Kouřila z kuřárny.');
+      else out.push('Vlasta manuál přeloží, ale chce něco za něco: zařiď v boardu nějaké vzrůšo.');
+    } else if (g.f('q_stock') === 3) out.push(g.has('dojicka') ? 'Podoj porouchanou krávu ve skladu.' : 'Vezmi si ze stolu Vlasty dojicí zařízení.');
     else out.push(g.hour >= WORK_END ? 'Padla. Hlavním vchodem můžeš jít domů.' : g.day === 1 ? 'Hotovo! Hlavním vchodem můžeš jít domů.' : 'Přežij pracovní den. Odejít můžeš od 16:30.');
     // vedlejší quest „Obchodník s deštěm“
     const rq = g.f('q_rain');
@@ -4877,7 +5334,9 @@ const GAME_DATA = {
     // chodba před IT (vysavač s minou) – Božena se na něj dá zeptat až potom
     if (to === 'it_hall' && !g.f('it_hall_seen')) g.set('it_hall_seen');
     if (to === 'marketing' && !g.f('mkt_seen')) { g.set('mkt_seen'); setTimeout(() => g.say('*nakrčí nos* Tady to voní jako psí útulek s wi-fi.'), 500); }
-    if (to === 'sklad' && !g.f('sklad_seen')) { g.set('sklad_seen'); setTimeout(() => g.say('Sklad. Lidi žádní. Teda… jeden. A ten kouří.'), 500); }
+    if (to === 'sklad' && !g.f('sklad_seen')) { g.set('sklad_seen'); setTimeout(() => g.say('Sklad. Lidi skoro žádní. Jeden kouří a druhý zvedá krabice místo činek.'), 500); }
+    if (to === 'board' && !g.f('board_seen')) { g.set('board_seen'); setTimeout(() => g.say('Tak tady sedí board. Taneční tyč, bar, kulečník… a na stolku cukr. Hodně cukru.'), 500); }
+    else if (to === 'board' && hangover(g) && !g.f('hang_seen')) { g.set('hang_seen'); setTimeout(() => g.say('Board ráno po pařbě. Všude „cukr“, svršky a… pomůcky. Boarďáci spí v prádle na koberci. Bar je vypitý.'), 500); }
     if (to === 'sklad_vody' && !g.f('voda_seen')) { g.set('voda_seen'); setTimeout(() => g.say('Vlhko, ticho a kap… kap… Tady by se dal natáčet horor o instalatérovi.'), 500); }
     if (to === 'strecha' && !g.f('roof_seen')) { g.set('roof_seen'); setTimeout(() => g.say('*zamžourá do slunce* Výhled na celé město. A na holubí trus. Hlavně na holubí trus.'), 500); }
     if (to === 'wc_z' && !g.f('wcz_seen')) { g.set('wcz_seen'); setTimeout(() => g.say('Dámské záchody. Kdyby se někdo ptal, hledám paní Boženu.'), 500); }
@@ -4922,6 +5381,8 @@ const GAME_DATA = {
     }
     // Kalous slíbil, že se ozve do zítřka: ráno po telefonátu si hráče zavolá Dušan
     if (g.f('q_deal') === 3 && !g.f('deal_dusan') && g.f('deal_call_day') < g.day) g.set('deal_dusan', 'pending');
+    // ráno po sněžné pařbě v boardu: kocovina (jen ten jeden den)
+    if (g.f('snow_day') && g.f('snow_day') < g.day && !g.f('snow_hangover')) g.set('snow_hangover', g.day);
     // ráno je energie vždycky na polovině (5 dílků z 10), stres se nese dál; při načtení hry se nic nemění
     g.setStat('energy', g.statMax('energy') / 2);
     g.set('last_smoke', g.hour);
